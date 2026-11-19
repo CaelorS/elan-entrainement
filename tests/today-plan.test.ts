@@ -34,3 +34,18 @@ test('unscheduled days keep optional choices but never repeat completed or archi
  assert.equal(todayPlan(optional,[done('a'),done('b')],day).next,undefined);
  assert.equal(todayPlan([],[],day).next,undefined);
 });
+
+
+test('every morning variant precedes strength work and yields after completion',()=>{
+ for(const id of ['bloc_matin','bloc_lombaires','bloc_jambes_pieds','bloc_isometrique','bloc_mercredi']){
+  const list=[model('poussee'),model(id),model('tirage')];
+  assert.equal(todayPlan(list,[],day).next?.id,id);
+  assert.equal(todayPlan(list,[done(id)],day).next?.id,'poussee');
+  assert.deepEqual(list.map(m=>m.id),['poussee',id,'tirage'],'input order remains unchanged');
+ }
+});
+test('named or tagged morning routines get priority without pulling in other weekdays',()=>{
+ const list=[model('force'),{...model('custom'),nom:'Routine matinale'},{...model('tagged'),nom:'Réveil',icon_id:'morning_routine'},{...model('tomorrow',[6]),nom:'Bloc du matin'}];
+ assert.deepEqual(todayPlan(list,[],day).candidates.map(m=>m.id),['custom','tagged','force']);
+ assert.equal(todayPlan(list,[done('custom'),done('tagged')],day).next?.id,'force');
+});
