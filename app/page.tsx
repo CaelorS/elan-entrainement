@@ -72,6 +72,8 @@ function WorkoutRows({rows,catalogue,onChange,feedback,onFeedback}:{rows:Row[];c
 function BarPlates({ex,total,bar,dumbbell=2}:{ex:Exercise;total:number;bar:number;dumbbell?:number}){if(ex.type_charge==='halteres')return <p className="bar-plates">{ex.unilateral?'1':'2'} × {fmt(total)} kg · par haltère, barre de {fmt(dumbbell)} kg incluse{total>=dumbbell?` · ${fmt((total-dumbbell)/2)} kg de disques par côté`: ' · vérifie le poids de la barre'}</p>;return ex.type_charge==='barre'?<p className="bar-plates">{total>=bar?`${fmt((total-bar)/2)} kg par côté · barre de ${fmt(bar)} kg`:'Charge inférieure au poids de la barre : vérifie ton matériel.'}</p>:null}
 function ExerciseHelp({ex}:{ex:Exercise}){return <div className="exercise-help"><ExerciseMedia ex={ex}/><p>{ex.consigne}</p>{ex.vigilance&&<details key={ex.id} className="exercise-vigilance"><summary><ShieldCheck size={16}/> Le point à surveiller</summary><p>{ex.vigilance}</p></details>}</div>}
 export default function Home({store,email,onSignOut,preview=false}:{store:TrainingStore;email:string;onSignOut:()=>Promise<void>;preview?:boolean}){
+ const [audioBlocked,setAudioBlocked]=useState(false);
+ useEffect(()=>{const blocked=()=>setAudioBlocked(true);window.addEventListener('elan-audio-blocked',blocked);return()=>window.removeEventListener('elan-audio-blocked',blocked)},[]);
  const [switchOpen,setSwitchOpen]=useState(false);const switchWasPaused=useRef(false);
  const [archivesOpen,setArchivesOpen]=useState(false);
  const [archiveTarget,setArchiveTarget]=useState<Model|null>(null);
@@ -173,6 +175,7 @@ export default function Home({store,email,onSignOut,preview=false}:{store:Traini
  const completedCount=r?.tasks.slice(0,r.cursor).filter(x=>x.kind==='set'&&!x.approach).length??0,totalCount=r?.tasks.filter(x=>x.kind==='set'&&!x.approach).length??1;
  const modal=(title:string,description:string|null,children:React.ReactNode)=> <><DialogHeader><DialogTitle>{title}</DialogTitle>{description&&<DialogDescription>{description}</DialogDescription>}</DialogHeader>{children}</>;
  return <><Toaster theme="dark" richColors position="top-center"/><div className={'shell '+(r&&r.phase!=='BILAN'?'in-workout':'')}><AppHeader onHome={()=>!r&&setTab('today')} tagline={r?undefined:tab==='history'||tab==='progress'?'CHAQUE SÉANCE COMPTE':tab==='library'?'UN PROGRAMME QUI ÉVOLUE AVEC TOI':undefined}>{!r&&<button className="icon-btn" aria-label="Réglages" onClick={()=>setSettingsOpen(true)}><Settings2 size={21}/></button>}</AppHeader>
+ {r&&audioBlocked&&data.settings.audio!=='silent'&&<button className="audio-retry secondary" onClick={()=>{void unlockAudio(data.settings.audioMixMusic??true).then(ready=>{setAudioBlocked(!ready);if(ready){scheduleCountdowns(audioPlan?.deadlines??[],data.settings.audio);if(data.settings.audio==='voice'&&announcement)void announce(announcement.clips,announcement.text)}})}}>Réactiver le son</button>}
  {r&&r.phase!=='BILAN'&&<nav className="workout-toolbar" aria-label="Commandes de séance">
  <button title="Arrêter la séance" aria-label="Arrêter la séance" onClick={()=>setAbandonOpen(true)}><X/></button>
  <button title="Relancer le minuteur courant" aria-label="Relancer le minuteur courant" onClick={restart}><RotateCcw/></button>
