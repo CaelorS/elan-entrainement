@@ -1,3 +1,4 @@
+import {relocateFinalPauses} from './rest-layout.ts';
 import {compile} from './engine.ts';
 import {exerciseDuration} from './library.ts';
 import type {Model,Exercise,Entry} from './types';
@@ -5,6 +6,7 @@ export function pauseSlots(model:Model,catalogue:Exercise[]){
  return compile({...model,pauses_explicites:true},{modeles:[model],catalogue},false,-1,false).filter(t=>t.kind==='rest').map(t=>({parent:t.entry.ordre,approche:t.approach,index:t.index,seconds:t.seconds}));
 }
 export function explicitPauses(model:Model,catalogue:Exercise[]):Model{
+ model=relocateFinalPauses(model);
  if(model.pauses_explicites)return model.exercices.some(e=>e.intercalaire_de.length&&e.repos_s!==0)?{...model,exercices:model.exercices.map(e=>e.intercalaire_de.length?{...e,repos_s:0}:e)}:model;
  const slots=pauseSlots(model,catalogue),used=new Set<string>(model.pauses_explicites?model.exercices.filter(e=>e.pause).map(e=>`${e.intercalaire_de[0]}:${e.pause!.approche}:${e.pause!.index}`):[]);let order=Math.max(0,...model.exercices.map(e=>e.ordre));
  const exercices=model.exercices.flatMap(e=>{
@@ -22,6 +24,5 @@ export function explicitPauses(model:Model,catalogue:Exercise[]):Model{
  return {...model,pauses_explicites:true,exercices};
 }
 export function placeInPause(model:Model,source:number,parent:number,pause:NonNullable<Entry['pause']>):Model{
- if(model.exercices.some(e=>e.ordre!==source&&e.intercalaire_de[0]===parent&&e.pause?.approche===pause.approche&&e.pause?.index===pause.index))return model;
  return {...model,pauses_explicites:true,exercices:model.exercices.map(e=>e.ordre===source?{...e,intercalaire_de:[parent],pause}:e)};
 }

@@ -1,4 +1,14 @@
 let context:AudioContext|null=null;
+let armed=false;
+let keepAlive:AudioBufferSourceNode|null=null;
+let recovery:ReturnType<typeof setInterval>|null=null;
+function sustainAudio(){
+ if(!context||keepAlive||!context.createBuffer)return;
+ const source=context.createBufferSource();source.buffer=context.createBuffer(1,context.sampleRate,context.sampleRate);source.loop=true;source.connect(context.destination);source.start();keepAlive=source;
+}
+function recoverAudio(){
+ if(armed&&context&&context.state!=='running'&&context.state!=='closed')void context.resume().catch(()=>{});
+}
 let nodes:{node:AudioScheduledSourceNode;at:number;tone:boolean}[]=[];
 const buffers=new Map<string,AudioBuffer>();
 const loading=new Map<string,Promise<void>>();
@@ -10,12 +20,12 @@ function playbackSession(type:'playback'|'ambient'|'auto'){
 }
 export async function unlockAudio(mixWithMusic=true):Promise<boolean>{
  try{
-  playbackSession(mixWithMusic?'ambient':'playback');
+  armed=true;playbackSession(mixWithMusic?'ambient':'playback');
   if(!context||context.state==='closed'){
    context=new AudioContext();
-   context.onstatechange=()=>{if(context?.state==='running'&&countdowns){const c=countdowns;scheduleCountdowns(c.deadlines,c.audio)}};
+   context.onstatechange=()=>{if(context?.state==='running'&&countdowns){const c=countdowns;scheduleCountdowns(c.deadlines,c.audio)}else recoverAudio()};
   }
-  await context.resume();return context.state==='running';
+  await context.resume();sustainAudio();if(!recovery)recovery=setInterval(recoverAudio,1000);return context.state==='running';
  }catch{return false}
 }
 export async function testAudio(mixWithMusic=true){const ready=await unlockAudio(mixWithMusic);if(ready&&context){beep(context.currentTime,750,.12);beep(context.currentTime+.3,1200,.25)}return ready}
@@ -23,7 +33,7 @@ async function loadAudio(id:string){
  if(!context||buffers.has(id))return;
  if(loading.has(id))return loading.get(id);
  const audioContext=context;
- const pending=(async()=>{const response=await fetch((import.meta.env?.BASE_URL??'/elan-entrainement/')+'audio/'+id+'.m4a');if(!response.ok)throw Error('Audio unavailable');const buffer=await audioContext.decodeAudioData(await response.arrayBuffer());buffers.set(id,buffer)})();
+ const pending=(async()=>{const response=await fetch((import.meta.env?.BASE_URL??'/elan-entrainement/')+'audio/'+id+'.m4a',{signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error('Audio unavailable');const buffer=await audioContext.decodeAudioData(await response.arrayBuffer());buffers.set(id,buffer)})();
  loading.set(id,pending);try{await pending}finally{loading.delete(id)}
 }
 export async function preloadAudio(ids:string[]){await Promise.allSettled([...new Set(ids)].map(loadAudio))}
@@ -61,4 +71,4 @@ export function scheduleCountdowns(deadlines:number[],audio:string){
  for(const time of at.sort((a,b)=>a-b))if(!nodes.some(n=>n.tone&&Math.abs(n.at-time)<.1))beep(time,750);
 }
 export function scheduleCountdown(deadline:number,_kind:'start'|'finish'|'rest',audio:string){scheduleCountdowns([deadline],audio)}
-export function closeAudio(){stopSounds();void context?.suspend().catch(()=>{});playbackSession('auto')}
+export function closeAudio(){armed=false;if(recovery)clearInterval(recovery);recovery=null;try{keepAlive?.stop();keepAlive?.disconnect()}catch{}keepAlive=null;stopSounds();void context?.suspend().catch(()=>{});playbackSession('auto')}

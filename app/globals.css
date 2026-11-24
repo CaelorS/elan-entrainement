@@ -292,3 +292,13 @@ html:has(.workout-main) {overflow-anchor:none}
 .settings-dialog :is(p,small,li){overflow-wrap:anywhere}
 .settings-dialog [data-slot=dialog-title]{font-size:22px!important;line-height:1.25;letter-spacing:-.3px}
 .settings-dialog [data-slot=dialog-description],.settings-dialog .ai-connections input[readonly]{font-family:inherit;font-size:16px;line-height:1.5}
+
+/* The action stays opaque, including while its inputs are incomplete. */
+.in-workout .workout-action .primary:disabled{opacity:1;background:#718b43;color:#172211}
+.in-workout .workout-action .primary{isolation:isolate;background:var(--primary)}
+.in-workout .execution-load{font-size:30px;font-weight:600;margin:8px 0}
+.next-load h2{font-size:22px;margin:0 0 8px;color:#f2f5ee;letter-spacing:normal}
+.in-workout .workout-top{flex-wrap:wrap}
+.workout-times{display:flex;justify-content:space-between;gap:12px;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.workout-times span{white-space:nowrap}
+.illustration-error{padding:16px;background:#263225;color:#dbe5d5;border-radius:14px}

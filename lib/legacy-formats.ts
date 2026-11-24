@@ -1,3 +1,4 @@
+import {relocateFinalPauses} from './rest-layout.ts';
 import type {Entry,Model,Program} from './types.ts';
 
 // Read compatibility only: old backups become ordinary timed exercises.
@@ -8,7 +9,7 @@ export function normalizeEntry(entry:Entry):Entry {
  return {...rest,mesure:'duration',duree_s:seconds,reps_min:0,reps_max:0,format:''};
 }
 export function normalizeModel(model:Model):Model {
- if(!model.exercices.some(e=>e.cycle||e.steps))return model;
+ if(!model.exercices.some(e=>e.cycle||e.steps))return relocateFinalPauses(model);
  const expanded=model.exercices.some(e=>e.steps?.length);
  const orders=new Map<number,number>();
  let next=1;
@@ -20,7 +21,7 @@ export function normalizeModel(model:Model):Model {
   orders.set(entry.ordre,result.at(-1)!.ordre);
   return result;
  });
- return {...model,exercices:entries.map(e=>({...e,intercalaire_de:e.intercalaire_de.map(o=>orders.get(o)??o)}))};
+ return relocateFinalPauses({...model,exercices:entries.map(e=>({...e,intercalaire_de:e.intercalaire_de.map(o=>orders.get(o)??o)}))});
 }
 export function normalizeProgram(program:Program):Program {
  const catalogue=program.catalogue.map(ex=>{const d=ex.parametres_defaut&&normalizeEntry(ex.parametres_defaut);return d!==ex.parametres_defaut?{...ex,parametres_defaut:d}:ex});

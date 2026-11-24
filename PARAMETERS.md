@@ -2,6 +2,7 @@
 
 Référence générée depuis les schémas MCP. Toutes les durées modifiables utilisent `MM:SS`. Les entraînements réalisés sont accessibles séparément en lecture seule, après autorisation de l’historique.
 
+- Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.
 - Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.
 - parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.
 - Lire editable_session/ editable_exercises avant une modification complète. Les champs facultatifs omis sont conservés pour une entrée identifiée par ordre et exercice_id. Utiliser null pour effacer les paramètres facultatifs qui l’acceptent.
@@ -133,7 +134,7 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 | Champ MCP | Stockage | Description | Défaut |
 |---|---|---|---|
 | approche | approche | Pause après une série d’approche si true, de travail sinon. | — |
-| index | index | Numéro de série à partir de 1. | — |
+| index | index | Numéro de série à partir de 1, strictement inférieur au nombre de séries de travail : aucun repos après la dernière. Plusieurs intercalaires peuvent partager une pause, dans leur ordre. | — |
 
 ## Champs techniques en lecture seule
 

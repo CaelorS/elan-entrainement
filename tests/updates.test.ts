@@ -34,3 +34,12 @@ test('the standalone icon board is served as an asset instead of the app shell',
  handlers.fetch({request:{method:'GET',mode:'navigate',url:'https://example.org/elan-entrainement/workout-icons/catalogue.html'},respondWith:(p:Promise<unknown>)=>response=p});
  assert.equal(await response,'board');assert.equal(matched,'/elan-entrainement/workout-icons/catalogue.html');
 });
+
+test('illustrations are cached after download and available offline, without caching error pages',async()=>{
+ const handlers:Record<string,Function>={},saved=new Map<string,Response>();let online=true,requests=0;
+ const self={location:{href:'https://example.org/elan-entrainement/sw.js',origin:'https://example.org'},addEventListener:(event:string,h:Function)=>handlers[event]=h};
+ vm.runInNewContext(script,{self,URL,caches:{open:async()=>({match:async(path:string)=>saved.get(path),put:async(path:string,response:Response)=>saved.set(path,response)})},fetch:async()=>{requests++;if(!online)throw Error('offline');return new Response('image',{headers:{'content-type':'image/png'}})}});
+ const url='https://example.org/elan-entrainement/exercise-illustrations-bd/squat.png';let response:Promise<Response>|undefined;
+ const get=async()=>{handlers.fetch({request:{method:'GET',url},respondWith:(r:Promise<Response>)=>response=r});return response!};
+ assert.equal((await get()).status,200);online=false;assert.equal((await get()).status,200);assert.equal(requests,1);assert.equal(saved.size,1);
+});

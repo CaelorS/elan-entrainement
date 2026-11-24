@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
+  "version": "1.6.0",
   "exercise_formats": [
     {
       "type": "reps",
@@ -896,7 +896,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Numéro de série à partir de 1."
+                      "description": "Numéro de série à partir de 1, strictement inférieur au nombre de séries de travail : aucun repos après la dernière. Plusieurs intercalaires peuvent partager une pause, dans leur ordre."
                     }
                   },
                   "required": [
@@ -1002,6 +1002,7 @@
     }
   },
   "semantics": [
+    "Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.",
     "Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.",
     "parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.",
     "Lire editable_session/ editable_exercises avant une modification complète. Les champs facultatifs omis sont conservés pour une entrée identifiée par ordre et exercice_id. Utiliser null pour effacer les paramètres facultatifs qui l’acceptent.",

@@ -1,5 +1,5 @@
 import {normalizeModel} from './legacy-formats.ts';
-import {approachRest,measureFor,hasWeight,hasLoad,distanceFor,estimatedSeconds,isGuided,manualLoadStep} from './activity.ts';
+import {hasAngle,approachRest,measureFor,hasWeight,hasLoad,distanceFor,estimatedSeconds,isGuided,manualLoadStep} from './activity.ts';
 import type {Program,Model,Entry,Exercise,Task,Session,Run,Row,Feedback} from './types';
 export const AUTO_VALIDATE_SECONDS=8;
 export const uid=()=>crypto.randomUUID();
@@ -42,13 +42,11 @@ export function compile(model:Model,program:Program,reduced=false,day=new Date()
   const work=sets(ex,e);
   work.forEach((task,i)=>{
    out.push(task);
-   const finalInBlock=i===work.length-1,finalInSession=finalInBlock&&blockIndex===main.length-1;
-   if(task.side==='gauche'||(!model.pauses_explicites&&finalInSession)||e.repos_s<=0)return;
-   // A transition rest is useful only where inserts have been requested.
-   const carrier=active.some(f=>f.intercalaire_de.includes(e.ordre));
-   if(model.pauses_explicites||!finalInBlock||carrier){const rest={...task,id:uid(),kind:'rest' as const,seconds:e.repos_s,fillers:[]};out.push(rest);slots.push(rest)}
+   const finalInBlock=i===work.length-1;
+   if(finalInBlock||task.side==='gauche'&&!e.cote||e.repos_s<=0)return;
+   const rest={...task,id:uid(),kind:'rest' as const,seconds:e.repos_s,fillers:[]};out.push(rest);slots.push(rest);
   });
-  if(ex.categorie==='force'&&(measureFor(ex,e)!=='duration'||hasLoad(ex))&&blockIndex<main.length-1)out.push({id:uid(),kind:'review',ex,entry:e,index:e.series,side:'bilateral',approach:false,factor:1,reps:0,seconds:AUTO_VALIDATE_SECONDS});
+  if((ex.categorie==='force'||hasAngle(ex))&&(measureFor(ex,e)!=='duration'||hasLoad(ex)||hasAngle(ex))&&blockIndex<main.length-1)out.push({id:uid(),kind:'review',ex,entry:e,index:e.series,side:'bilateral',approach:false,factor:1,reps:0,seconds:AUTO_VALIDATE_SECONDS});
  });
  if(!scheduleFillers)return out;
  if(model.pauses_explicites){
@@ -92,7 +90,8 @@ export function enter(run:Run,cursor:number,now=Date.now()):Run {
  const f=t.fillers?.[0];
  const next:Run={...run,confirmedLoads:confirmed,cursor,phase,phaseAt:now,executionAt:undefined,executionEnd:undefined,duration_s:undefined,angle_deg:(f??t).entry.angle_deg,filler_reps:f?.reps,distance_m:distanceFor(t.ex,t.entry),deadline:carriedRest??(sec?now+sec*1000:null),restDeadline:phase==='REST'?carriedRest??now+t.seconds*1000:undefined,restCursor:phase==='REST'?cursor:undefined,pausedAt:null,reps:t.reps,setNote:'',rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:f?.seconds?now+f.seconds*1000:null,fillerDone:[],savedAt:now};
  // Every timed hand-off offers the user's chosen preparation time, including sides.
- return phase==='COUNTDOWN'&&sec===0?startExecution(next,now):next;
+ const prepared=prepareIsometric(next);
+ return prepared.phase==='COUNTDOWN'&&sec===0?startExecution(prepared,now):prepared;
 }
 export function confirmLoad(run:Run,now=Date.now()):Run {
  if(run.phase!=='CHARGE')return run;
@@ -120,8 +119,8 @@ export function restartTimer(run:Run,target:'activity'|'rest'='activity',now=Dat
 }
 export function nextSet(run:Run){return run.tasks.slice(run.cursor+1).find(t=>t.kind==='set')}
 export function isLastSet(run:Run){const task=run.tasks[run.cursor];return task?.kind==='set'&&task.entry.series>1&&!task.approach&&!isGuided(task)&&!run.tasks.slice(run.cursor+1).some(t=>t.kind==='set'&&t.ex.id===task.ex.id&&!t.approach)}
-export function makeRun(model:Model,program:Program,history:Session[],reduced:boolean,transitionSeconds=5):Run{const now=Date.now();if(model.id==='bloc_matin'&&![2,5].includes(new Date(now).getDay())){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);const moved=new Set(history.filter(s=>s.statut==='terminee'&&s.date===localDate(yesterday)).flatMap(s=>s.series.filter(r=>r.intercalaire).map(r=>r.exercice_id)));model={...model,exercices:model.exercices.filter(e=>!moved.has(e.exercice_id))}}const tasks=compile(model,program,reduced);const suggestions:Run['suggestions']={};const loads:Run['loads']={};const bands:Run['bands']={};for(const t of tasks){if(!hasLoad(t.ex)||suggestions[t.ex.id])continue;suggestions[t.ex.id]=suggest(t.ex,t.entry,model.id,history);if(suggestions[t.ex.id].charge!==null)loads[t.ex.id]=suggestions[t.ex.id].charge!;const previous=history.flatMap(s=>s.series).filter(r=>r.exercice_id===t.ex.id&&r.charge_libelle).at(-1);if(previous)bands[t.ex.id]=previous.charge_libelle;}
- return enter({transitionSeconds:Math.max(0,Math.min(60,Math.round(transitionSeconds))),uuid:uid(),model,tasks,cursor:0,phase:'COUNTDOWN',startedAt:now,phaseAt:now,deadline:null,pausedAt:null,rows:[],retours:{},loads,bands,reps:0,rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:null,fillerDone:[],suggestions,savedAt:now,rpe:null,note:'',reduced},0,now)}
+export function makeRun(model:Model,program:Program,history:Session[],reduced:boolean,transitionSeconds=5):Run{const now=Date.now();if(model.id==='bloc_matin'&&![2,5].includes(new Date(now).getDay())){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);const moved=new Set(history.filter(s=>s.statut==='terminee'&&s.date===localDate(yesterday)).flatMap(s=>s.series.filter(r=>r.intercalaire).map(r=>r.exercice_id)));model={...model,exercices:model.exercices.filter(e=>!moved.has(e.exercice_id))}}const tasks=compile(model,program,reduced);const isometricTargets=isometricSuggestions(tasks,model.id,history);const suggestions:Run['suggestions']={};const loads:Run['loads']={};const bands:Run['bands']={};for(const t of tasks){if(!hasLoad(t.ex)||suggestions[t.ex.id])continue;suggestions[t.ex.id]=suggest(t.ex,t.entry,model.id,history);if(suggestions[t.ex.id].charge!==null)loads[t.ex.id]=suggestions[t.ex.id].charge!;const previous=history.flatMap(s=>s.series).filter(r=>r.exercice_id===t.ex.id&&r.charge_libelle).at(-1);if(previous)bands[t.ex.id]=previous.charge_libelle;}
+ return enter({isometricTargets,transitionSeconds:Math.max(0,Math.min(60,Math.round(transitionSeconds))),uuid:uid(),model,tasks,cursor:0,phase:'COUNTDOWN',startedAt:now,phaseAt:now,deadline:null,pausedAt:null,rows:[],retours:{},loads,bands,reps:0,rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:null,fillerDone:[],suggestions,savedAt:now,rpe:null,note:'',reduced},0,now)}
 export function taskLoad(run:Run,t:Task,barKg:number){if(!hasWeight(t.ex))return 0;const base=run.loads[t.ex.id]??0;if(!t.approach)return base;if(t.factor===0)return barKg;return Math.max(barKg,Math.round(base*t.factor/2)*2);}
 export function completeExecution(run:Run,now=Date.now(),barKg=20,auto=false):Run {
  if(run.phase!=='EXECUTION'||run.pausedAt!==null)return run;
@@ -140,7 +139,7 @@ export function validateExecution(run:Run,barKg:number,auto=false,now=Date.now()
 export function completeFiller(run:Run,barKg:number,auto=false,now=Date.now()):Run {
  const task=run.tasks[run.cursor],f=task?.fillers?.[run.fillerIndex];if(run.phase!=='REST'||run.pausedAt!==null||!f)return run;
  const next=task.fillers?.[run.fillerIndex+1];
- return {...run,rows:[...run.rows,rowFor(run,f,barKg,auto,true,now)],fillerIndex:run.fillerIndex+1,filler_reps:next?.reps,angle_deg:next?.entry.angle_deg,fillerAt:now,fillerDeadline:next?.seconds?now+next.seconds*1000:null,fillerDone:[...run.fillerDone,f.id]};
+ return prepareIsometric({...run,rows:[...run.rows,rowFor(run,f,barKg,auto,true,now)],fillerIndex:run.fillerIndex+1,filler_reps:next?.reps,angle_deg:next?.entry.angle_deg,fillerAt:now,fillerDeadline:next?.seconds?now+next.seconds*1000:null,fillerDone:[...run.fillerDone,f.id]});
 }
 export function rowFor(run:Run,t:Task,barKg:number,auto:boolean,filler=false,now=Date.now()):Row{
  const originalMeasure=measureFor(t.ex,t.entry),guided=filler||isGuided(t);
@@ -153,7 +152,7 @@ export function finishRun(run:Run,history:Session[],status:Session['statut']='te
 
 // Skip remaining sets/sides in this block, along with their rests and review.
 export function skipExercise(run:Run,now=Date.now()):Run{
- const t=run.tasks[run.cursor];if(!t||!['CHARGE','READY','COUNTDOWN','EXECUTION'].includes(run.phase))return run;
+ const t=run.tasks[run.cursor];if(!t||!['ISOMETRIC','CHARGE','READY','COUNTDOWN','EXECUTION'].includes(run.phase))return run;
  const next=run.tasks.findIndex((x,i)=>i>run.cursor&&x.kind==='set'&&(x.entry.ordre!==t.entry.ordre||x.ex.id!==t.ex.id));
  return enter({...run,restCursor:undefined,restDeadline:undefined},next<0?run.tasks.length:next,now);
 }
@@ -171,7 +170,7 @@ export function advanceWorkout(run:Run,now=Date.now(),automatic=false):Run {
  return startExecution(next,now);
 }
 export function tickWorkout(run:Run,barKg:number,now=Date.now(),autoFillers=true):Run {
- if(run.pausedAt!==null)return run;
+ if(run.pausedAt!==null||run.phase==='ISOMETRIC')return run;
  if(run.phase==='REST'){
   let next=run;
   // Only timed fillers can confirm themselves, at their own full deadline.
@@ -180,6 +179,7 @@ export function tickWorkout(run:Run,barKg:number,now=Date.now(),autoFillers=true
    const filler=next.tasks[next.cursor]?.fillers?.[next.fillerIndex];
    if(!filler||measureFor(filler.ex,filler.entry)!=='duration')break;
    next=completeFiller(next,barKg,true,next.fillerDeadline);
+   if(next.phase!=='REST')return next;
   }
   if(next.tasks[next.cursor]?.fillers?.[next.fillerIndex])return next;
   if(run.deadline!==null&&now>=run.deadline){
@@ -204,4 +204,34 @@ export function restartWorkout(run:Run,now=Date.now()):Run {
  if(active.phase==='COUNTDOWN')return {...active,phaseAt:now,deadline:now+(active.transitionSeconds??5)*1000};
  if(active.phase==='VALIDATION'||active.phase==='REVIEW')return {...active,auto:true,phaseAt:now,deadline:now+AUTO_VALIDATE_SECONDS*1000};
  return active;
+}
+
+export function isometricSuggestions(tasks:Task[],sessionId:string,history:Session[]){
+ const result:NonNullable<Run['isometricTargets']>={};
+ for(const task of tasks.flatMap(t=>[t,...(t.fillers??[])])){
+  if(!hasAngle(task.ex)||result[task.ex.id])continue;
+  const prior=history.filter(s=>s.statut==='terminee'&&s.seance_id===sessionId&&s.series.some(r=>r.exercice_id===task.ex.id&&r.duree_s>0)).sort((a,b)=>b.heure_debut.localeCompare(a.heure_debut))[0];
+  const row=prior?.series.find(r=>r.exercice_id===task.ex.id&&!!r.intercalaire===!!task.entry.intercalaire_de.length&&r.duree_s>0);
+  const feedback=prior?.retours.find(r=>r.exercice_id===task.ex.id)?.retour;
+  const suggested=row?Math.max(10,row.duree_s+(feedback==='facile'?10:feedback==='trop_dur'?-10:0)):task.seconds;
+  result[task.ex.id]={seconds:task.kind==='rest'||task.entry.intercalaire_de.length?Math.min(task.seconds,suggested):suggested,angle:row?.angle_deg??task.entry.angle_deg};
+ }
+ return result;
+}
+function prepareIsometric(run:Run):Run{
+ const task=run.tasks[run.cursor],filler=task?.kind==='rest'?task.fillers?.[run.fillerIndex]:undefined,active=filler??task;
+ if(!active||task.kind==='review'||!['REST','COUNTDOWN'].includes(run.phase)||!hasAngle(active.ex))return run;
+ if(run.confirmedIsometrics?.includes(active.ex.id))return {...run,angle_deg:run.isometricTargets?.[active.ex.id]?.angle??active.entry.angle_deg};
+ const target=run.isometricTargets?.[active.ex.id]??{seconds:active.seconds,angle:active.entry.angle_deg};
+ return {...run,phase:'ISOMETRIC',setupPhase:task.kind==='rest'?'REST':'COUNTDOWN',angle_deg:target.angle,isometricTargets:{...run.isometricTargets,[active.ex.id]:target}};
+}
+export function confirmIsometric(run:Run,seconds:number,angle:number|undefined,now=Date.now()):Run{
+ if(run.phase!=='ISOMETRIC'||run.pausedAt!==null)return run;
+ const task=run.tasks[run.cursor],active=task.kind==='rest'?task.fillers![run.fillerIndex]:task;
+ const value={seconds:Math.max(1,Math.round(seconds)),angle};
+ const change=(t:Task,filler=false):Task=>t.ex.id===active.ex.id&&t.kind==='set'?{...t,seconds:filler?Math.min(t.seconds,Math.max(1,Math.round(t.seconds*value.seconds/active.seconds))):active.entry.intercalaire_de.length?t.seconds:value.seconds,entry:{...t.entry,angle_deg:angle}}:t;
+ const tasks=run.tasks.map(t=>({...change(t),fillers:t.fillers?.map(f=>change(f,true))}));
+ const phase=run.setupPhase??'COUNTDOWN',delta=now-(task.kind==='rest'?run.fillerAt:run.phaseAt);
+ const next:Run={...run,tasks,phase,setupPhase:undefined,phaseAt:now,angle_deg:angle,isometricTargets:{...run.isometricTargets,[active.ex.id]:value},confirmedIsometrics:[...(run.confirmedIsometrics??[]),active.ex.id],deadline:phase==='REST'&&run.deadline!==null?run.deadline+delta:now+(run.transitionSeconds??5)*1000,restDeadline:run.restDeadline===undefined?undefined:run.restDeadline+delta,fillerAt:now,fillerDeadline:phase==='REST'?now+tasks[run.cursor].fillers![run.fillerIndex].seconds*1000:null};
+ return phase==='COUNTDOWN'&&(run.transitionSeconds??5)===0?startExecution(next,now):next;
 }

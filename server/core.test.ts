@@ -121,3 +121,13 @@ test('legacy repository reads expose explicit timed exercises and subsequent wri
  assert.equal(read.session.exercices.length,2);assert.deepEqual(read.session.exercices.map((e:any)=>e.cote),['gauche','droite']);assert.ok(read.session.exercices.every((e:any)=>!e.steps&&!e.cycle));
  const save=await call('elan_save_session',{revision:3,session:read.editable_session});assert.ok(!save.isError,JSON.stringify(save));assert.deepEqual(save.structuredContent.editable_session.exercices,read.editable_session.exercices);
 });
+
+test('MCP accepts sequential inserts in one recovery and rejects a final-set pause',async()=>{
+ const repo=fixture(),call=async(name:string,args:unknown)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
+ await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'Exercice'}});
+ const entries=[{exercice_id:'x',ordre:1,series:3,mesure:'reps',reps_min:5,reps_max:5,repos:'02:00'},...[2,3].map(ordre=>({exercice_id:'x',ordre,series:1,mesure:'duration',duree:'00:40',intercalaire_de:[1],pause:{approche:false,index:1}}))];
+ const saved=await call('elan_save_session',{revision:1,session:{id:'strength',nom:'Renforcement',pauses_explicites:true,exercices:entries}});
+ assert.ok(!saved.isError,JSON.stringify(saved));
+ const last=await call('elan_save_session',{revision:2,session:{id:'strength',nom:'Renforcement',pauses_explicites:true,exercices:entries.map(e=>e.ordre===3?{...e,pause:{approche:false,index:3}}:e)}});
+ assert.equal(last.isError,true);assert.equal((await repo.read()).revision,2);
+});

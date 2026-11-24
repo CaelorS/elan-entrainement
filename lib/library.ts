@@ -34,16 +34,17 @@ export function duplicateInsert(model:Model,order:number):Model{
 }
 export function restBudget(model:Model,catalogue:import('./types').Exercise[]){
  const tasks=compile(model,{catalogue,modeles:[model]},false,-1,false);
- const slots=tasks.filter(t=>t.kind==='rest').map(t=>({order:t.entry.ordre,seconds:t.seconds,approach:t.approach,index:t.index,used:false}));
+ const slots=tasks.filter(t=>t.kind==='rest').map(t=>({order:t.entry.ordre,seconds:t.seconds,approach:t.approach,index:t.index,used:false,consumed:0}));
  const reports=model.exercices.filter(e=>!e.intercalaire_de.length).map(e=>({order:e.ordre,available:slots.filter(s=>s.order===e.ordre).reduce((n,s)=>n+s.seconds,0),required:0,missing:0,extraSlots:0,conflicts:[] as {exerciseId:string;approach:boolean;index:number;available:number;required:number;missing:number;unplaced:boolean}[]}));
  if(model.pauses_explicites){
   for(const e of model.exercices.filter(e=>e.intercalaire_de.length)){
    const seconds=exerciseDuration(catalogue.find(ex=>ex.id===e.exercice_id),e);
    const report=reports.find(r=>r.order===e.intercalaire_de[0]);if(!report)continue;
    report.required+=seconds;
-   const slot=slots.find(s=>s.order===e.intercalaire_de[0]&&s.approach===e.pause?.approche&&s.index===e.pause?.index&&!s.used);
-   if(!slot){report.extraSlots++;report.missing+=seconds;}else{slot.used=true;report.missing+=Math.max(0,seconds-slot.seconds)}
-   if(!slot||seconds>slot.seconds)report.conflicts.push({exerciseId:e.exercice_id,approach:e.pause?.approche??false,index:e.pause?.index??0,available:slot?.seconds??0,required:seconds,missing:Math.max(0,seconds-(slot?.seconds??0)),unplaced:!slot});
+   const slot=slots.find(s=>s.order===e.intercalaire_de[0]&&s.approach===e.pause?.approche&&s.index===e.pause?.index);
+   const required=seconds+(slot?.consumed??0);
+   if(!slot){report.extraSlots++;report.missing+=seconds;}else{report.missing+=Math.max(0,required-slot.seconds)-Math.max(0,slot.consumed-slot.seconds);slot.consumed=required;slot.used=true}
+   if(!slot||required>slot.seconds)report.conflicts.push({exerciseId:e.exercice_id,approach:e.pause?.approche??false,index:e.pause?.index??0,available:slot?.seconds??0,required,missing:Math.max(0,required-(slot?.seconds??0)),unplaced:!slot});
   }
   return {reports,slots};
  }

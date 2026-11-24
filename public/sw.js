@@ -29,6 +29,9 @@ self.addEventListener('fetch',event=>{
   // Keep the document and assets on the same release until a safe activation.
   event.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(SHELL||BASE))??fetch(event.request)));return;
  }
+ if(url.pathname.startsWith(BASE+'exercise-illustrations-bd/')&&/\.png$/.test(url.pathname)){
+  event.respondWith((async()=>{const cache=await caches.open('elan-illustrations-bd-v1');const stored=await cache.match(url.pathname);if(stored)return stored;const response=await fetch(event.request);if(response.ok&&response.headers.get('content-type')?.startsWith('image/'))await cache.put(url.pathname,response.clone());return response})());return;
+ }
  if(!CORE.includes(url.pathname))return;
  event.respondWith(caches.open(CACHE).then(async cache=>(await cache.match(url.pathname))??fetch(event.request)));
 });

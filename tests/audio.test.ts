@@ -4,7 +4,7 @@ import {unlockAudio,scheduleCountdown,scheduleCountdowns,cancelCountdowns,stopSo
 
 test('timer cues and voice loading survive real phase timing without duplicate or missing announcements',async()=>{
  type Node={starts:number[];stops:number[];buffer:AudioBuffer|null;frequency:{value:number};connect:()=>void;disconnect:()=>void;start:(at:number)=>void;stop:(at?:number)=>void;onended:unknown};
- const tones:Node[]=[],speech:Node[]=[];
+ const tones:Node[]=[],speech:Node[]=[],sustaining:Node[]=[];
  const node=():Node=>({starts:[],stops:[],buffer:null,frequency:{value:0},connect(){},disconnect(){},start(at){this.starts.push(at)},stop(at){this.stops.push(at??-1)},onended:null});
  let instance:Context;
  class Context {
@@ -12,7 +12,8 @@ test('timer cues and voice loading survive real phase timing without duplicate o
   state='suspended';currentTime=10;destination={};resume(){this.state='running';this.onstatechange();return Promise.resolve()}
   suspend(){this.state='suspended';return Promise.resolve()}
   decodeAudioData(){return Promise.resolve({duration:2} as AudioBuffer)}
-  createBufferSource(){const n=node();speech.push(n);return n}
+  sampleRate=44100;createBuffer(){return {duration:1}}
+  createBufferSource(){const n=node();Object.defineProperty(n,'loop',{set(value){if(value){sustaining.push(n);speech.splice(speech.indexOf(n),1)}}});speech.push(n);return n}
   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}}}
   createOscillator(){const n=node();tones.push(n);return n}
  }
@@ -21,7 +22,7 @@ test('timer cues and voice loading survive real phase timing without duplicate o
  Object.defineProperty(globalThis,'AudioContext',{value:Context,configurable:true});Date.now=()=>1000;
  try{
   // Even a timer scheduled while the context is being unlocked is retained.
-  scheduleCountdown(11000,'rest','beeps');assert.equal(await unlockAudio(),true);assert.equal(session.type,'ambient');
+  scheduleCountdown(11000,'rest','beeps');assert.equal(await unlockAudio(),true);assert.equal(session.type,'ambient');assert.equal(sustaining.length,1,'the audio route stays active between automatic cues');
   assert.deepEqual(tones.map(t=>t.starts[0]),[17,18,19]);assert.deepEqual(tones.map(t=>t.frequency.value),[750,750,750]);
   stopSounds();assert.ok(tones.every(t=>t.stops.includes(-1)));
   scheduleCountdown(11000,'finish','beeps');instance!.state='interrupted';await unlockAudio();assert.deepEqual(tones.slice(-3).map(t=>t.starts[0]),[17,18,19]);
@@ -37,5 +38,5 @@ test('timer cues and voice loading survive real phase timing without duplicate o
   cancelCountdowns();assert.ok(speech.every(n=>!n.stops.includes(-1)),'moving from preparation to execution must not cut off the name');
   stopVoice();assert.ok(speech.every(n=>n.stops.includes(-1)));
   const before=speech.length;const obsolete=announce(['late-file']);stopVoice();await obsolete;assert.equal(speech.length,before,'late files cannot speak an exercise that was skipped');
- }finally{closeAudio();assert.equal(session.type,'auto');globalThis.fetch=oldFetch;if(navDescriptor)Object.defineProperty(globalThis,'navigator',navDescriptor);else delete (globalThis as any).navigator;Date.now=oldNow;if(descriptor)Object.defineProperty(globalThis,'AudioContext',descriptor);else delete (globalThis as any).AudioContext}
+ }finally{closeAudio();assert.ok(sustaining.every(n=>n.stops.includes(-1)));assert.equal(session.type,'auto');globalThis.fetch=oldFetch;if(navDescriptor)Object.defineProperty(globalThis,'navigator',navDescriptor);else delete (globalThis as any).navigator;Date.now=oldNow;if(descriptor)Object.defineProperty(globalThis,'AudioContext',descriptor);else delete (globalThis as any).AudioContext}
 });

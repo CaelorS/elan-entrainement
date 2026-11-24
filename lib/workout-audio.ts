@@ -15,6 +15,7 @@ export function workoutAudioPlan(run:Run){
  if(run.phase==='EXECUTION'&&measureFor(task.ex,task.entry)==='duration')timed(run.deadline);
  if(run.phase==='COUNTDOWN'&&(!hasLoad(task.ex)||isGuided(task)))timed(run.deadline);
  if(run.phase==='VALIDATION')timed(run.restDeadline);
+ if(run.phase==='ISOMETRIC'){const active=task.kind==='rest'?task.fillers?.[run.fillerIndex]:task;return {deadlines,announcement:active?exerciseAnnouncement(active.ex,active.side,run.uuid+':task:'+run.cursor):null}}
  if(run.phase==='REST'){
   timed(run.deadline);const filler=task.fillers?.[run.fillerIndex];
   if(filler&&measureFor(filler.ex,filler.entry)==='duration')timed(run.fillerDeadline);

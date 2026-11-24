@@ -1,7 +1,7 @@
 import type {Run} from './types.ts';
 import {enter,validateExecution,togglePause} from './engine.ts';
 
-function pendingStart(run:Run){return run.cursor+(['REST','REVIEW','VALIDATION'].includes(run.phase)?1:0)}
+function pendingStart(run:Run){return run.cursor+((['REST','REVIEW','VALIDATION'].includes(run.phase)||run.phase==='ISOMETRIC'&&run.setupPhase==='REST')?1:0)}
 export function remainingExercises(run:Run){
  if(run.phase==='BILAN')return [];
  const current=run.tasks[run.cursor]?.entry.ordre;
@@ -21,7 +21,7 @@ export function changeWorkoutExercise(run:Run,order:number,barKg:number,now=Date
  const tail=[...chosen,...deferred];
  while(tail.length&&tail.at(-1)!.kind!=='set')tail.pop();
  const tasks=[...base.tasks.slice(0,start),...tail];
- if(base.phase==='REST'||base.phase==='REVIEW')return {...base,tasks,savedAt:now};
+ if(base.phase==='REST'||base.phase==='REVIEW'||base.phase==='ISOMETRIC'&&base.setupPhase==='REST')return {...base,tasks,savedAt:now};
  return enter({...base,tasks,restDeadline:undefined,restCursor:undefined},start,now);
 }
 export function workoutOrderSignature(run:Run){const {savedAt,...state}=run;return JSON.stringify(state)}
