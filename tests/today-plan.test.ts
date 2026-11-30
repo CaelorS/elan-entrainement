@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {todayPlan} from '../lib/today-plan.ts';
+import {todayPlan,weekOrderedModels,weekDays} from '../lib/today-plan.ts';
 import type {Model,Session} from '../lib/types';
 
 const day=new Date(2026,10,6,10),date='2026-11-06';
@@ -48,4 +48,10 @@ test('named or tagged morning routines get priority without pulling in other wee
  const list=[model('force'),{...model('custom'),nom:'Routine matinale'},{...model('tagged'),nom:'Réveil',icon_id:'morning_routine'},{...model('tomorrow',[6]),nom:'Bloc du matin'}];
  assert.deepEqual(todayPlan(list,[],day).candidates.map(m=>m.id),['custom','tagged','force']);
  assert.equal(todayPlan(list,[done('custom'),done('tagged')],day).next?.id,'force');
+});
+
+test('home lists Monday to Sunday then unscheduled; multi-day sessions use their earliest day',()=>{
+ const input=[model('sun',[0]),model('free',[]),model('wed',[3]),model('multi',[0,2,5]),model('mon',[1]),model('bloc_matin',[1]),model('sat',[6])];
+ assert.deepEqual(weekOrderedModels(input).map(m=>m.id),['bloc_matin','mon','multi','wed','sat','sun','free']);
+ assert.equal(input[0].id,'sun');assert.deepEqual(weekDays([0,2,5]),[2,5,0]);
 });

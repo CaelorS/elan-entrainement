@@ -1,15 +1,14 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "exercise_formats": [
     {
       "type": "reps",
       "label": "Répétitions",
-      "description": "Séries et répétitions ; les charges restent dans reference_kg, indépendamment du format.",
+      "description": "Séries et nombre fixe de répétitions (repetitions), sans fourchette ; les charges restent dans reference_kg, indépendamment du format.",
       "example": {
         "type": "reps",
         "series": 3,
-        "reps_min": 8,
-        "reps_max": 12,
+        "repetitions": 12,
         "repos": "02:00"
       }
     },
@@ -62,15 +61,11 @@
             "maximum": 100,
             "description": "Séries ou passages, pour chaque côté si unilatéral."
           },
-          "reps_min": {
+          "repetitions": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 10000
-          },
-          "reps_max": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 10000
+            "maximum": 10000,
+            "description": "Nombre fixe de répétitions par série et par côté."
           },
           "repos": {
             "description": "Repos entre séries ; omis = conserver le repos existant, sinon 00:00.",
@@ -96,8 +91,7 @@
         "required": [
           "type",
           "series",
-          "reps_min",
-          "reps_max"
+          "repetitions"
         ],
         "additionalProperties": false
       },
@@ -327,15 +321,11 @@
                     "maximum": 100,
                     "description": "Séries ou passages, pour chaque côté si unilatéral."
                   },
-                  "reps_min": {
+                  "repetitions": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 10000
-                  },
-                  "reps_max": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 10000
+                    "maximum": 10000,
+                    "description": "Nombre fixe de répétitions par série et par côté."
                   },
                   "repos": {
                     "description": "Repos entre séries ; omis = conserver le repos existant, sinon 00:00.",
@@ -361,8 +351,7 @@
                 "required": [
                   "type",
                   "series",
-                  "reps_min",
-                  "reps_max"
+                  "repetitions"
                 ],
                 "additionalProperties": false
               },
@@ -745,16 +734,9 @@
               "maximum": 100,
               "description": "Séries ou passages."
             },
-            "reps_min": {
+            "repetitions": {
               "default": 0,
-              "description": "Minimum de répétitions par série et par côté.",
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000
-            },
-            "reps_max": {
-              "default": 0,
-              "description": "Maximum de répétitions ; égal au minimum pour une cible fixe.",
+              "description": "Nombre fixe de répétitions par série et par côté ; positif pour mesure=reps.",
               "type": "integer",
               "minimum": 0,
               "maximum": 10000
@@ -963,8 +945,7 @@
       "exercice_id": "exercice_id",
       "ordre": "ordre",
       "series": "series",
-      "reps_min": "reps_min",
-      "reps_max": "reps_max",
+      "repetitions": "reps_max",
       "mesure": "mesure",
       "duree": "duree_s",
       "repos": "repos_s",
@@ -1002,6 +983,7 @@
     }
   },
   "semantics": [
+    "Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.",
     "Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.",
     "Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.",
     "parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.",

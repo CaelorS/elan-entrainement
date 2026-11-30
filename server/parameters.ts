@@ -28,8 +28,7 @@ export const entrySchema=z.object({
  echauffement:z.boolean().optional().describe('Exécution comme échauffement, sans charge ni progression.'),
  exercice_id:id,ordre:z.number().int().min(1).max(10000).optional().describe('Ordre stable et unique ; omis = position dans la liste, à partir de 1. Les liens intercalaires utilisent cet ordre.'),
  series:z.number().int().min(1).max(100).describe('Séries ou passages.'),
- reps_min:z.number().int().min(0).max(10000).default(0).describe('Minimum de répétitions par série et par côté.'),
- reps_max:z.number().int().min(0).max(10000).default(0).describe('Maximum de répétitions ; égal au minimum pour une cible fixe.'),
+ repetitions:z.number().int().min(0).max(10000).default(0).describe('Nombre fixe de répétitions par série et par côté ; positif pour mesure=reps.'),
  mesure:z.enum(['reps','duration','distance','execution']).describe('Répétitions, chronométré, mètres ou exécution libre.'),
  duree:duration.prefault('00:00').describe('Durée par série/côté.'),
  repos:duration.prefault('00:00').describe('Repos des séries ; forcé à 00:00 pour un intercalaire.'),
@@ -57,11 +56,11 @@ type Json=Record<string,any>;
 export const fieldMap={
  exercise:{parametres_defaut:'parametres_defaut',id:'id',nom:'nom',categorie:'categorie',type_charge:'type_charge',unilateral:'unilateral',increment_kg:'increment_kg',consigne:'consigne',vigilance:'vigilance',objectif:'objectif',media:'media',reference_kg:'reference_kg',intercalaire:'intercalaire',audio_nom:'audio_nom',statut:'statut'},
  session:{id:'id',icon_id:'icon_id',nom:'nom',sous_titre:'sous_titre',jours:'jours',duree_estimee:'duree_min',pauses_explicites:'pauses_explicites',archive:'archive',actif_du:'actif_du',actif_au:'actif_au',exercices:'exercices'},
- entry:{exercice_id:'exercice_id',ordre:'ordre',series:'series',reps_min:'reps_min',reps_max:'reps_max',mesure:'mesure',duree:'duree_s',repos:'repos_s',repos_approche:'approche_repos_s',distance_m:'distance_m',approche:'approche',intercalaire_de:'intercalaire_de',note:'note',format:'format',jours:'jours',angle_deg:'angle_deg',durees:'durees_s',cote:'cote',consigne:'consigne',echauffement:'echauffement',pause:'pause'},
+ entry:{exercice_id:'exercice_id',ordre:'ordre',series:'series',repetitions:'reps_max',mesure:'mesure',duree:'duree_s',repos:'repos_s',repos_approche:'approche_repos_s',distance_m:'distance_m',approche:'approche',intercalaire_de:'intercalaire_de',note:'note',format:'format',jours:'jours',angle_deg:'angle_deg',durees:'durees_s',cote:'cote',consigne:'consigne',echauffement:'echauffement',pause:'pause'},
  pause:{approche:'approche',index:'index'}
 };
 export const managedFields={exercise:{reference_at:'Date technique de la charge de référence, millisecondes Unix ; automatique.',revision:'Révision technique automatique.'},session:{version:'Version interne automatique, non présentée à l’utilisateur.'},entry:{revision:'Révision technique automatique.',duree_totale_s:'Total calculé pour la présentation, jamais une consigne de durée.',repos_total_s:'Total calculé des repos pour la présentation.'}};
-export function parameterReference(){return {version:'1.6.0',exercise_formats:exerciseFormatsReference,format_settings:z.toJSONSchema(exerciseFormatSchema,{io:'input'}),workout_icons:workoutIcons,duration_format:'MM:SS',exercise:z.toJSONSchema(exerciseSchema,{io:'input'}),session:z.toJSONSchema(sessionSchema,{io:'input'}),storage_mapping:fieldMap,read_only:managedFields,semantics:['Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.','Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.','parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.','Lire editable_session/ editable_exercises avant une modification complète. Les champs facultatifs omis sont conservés pour une entrée identifiée par ordre et exercice_id. Utiliser null pour effacer les paramètres facultatifs qui l’acceptent.','Les paramètres standard avec valeur par défaut sont remplacés ; la liste exercices est complète, les entrées absentes sont retirées.','Les champs techniques sont consultables dans les résultats bruts ; ils ne sont pas acceptés en écriture. Les entraînements réalisés et leurs mesures ne font pas partie de la programmation.']}}
+export function parameterReference(){return {version:'1.7.0',exercise_formats:exerciseFormatsReference,format_settings:z.toJSONSchema(exerciseFormatSchema,{io:'input'}),workout_icons:workoutIcons,duration_format:'MM:SS',exercise:z.toJSONSchema(exerciseSchema,{io:'input'}),session:z.toJSONSchema(sessionSchema,{io:'input'}),storage_mapping:fieldMap,read_only:managedFields,semantics:['Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.','Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.','Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.','parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.','Lire editable_session/ editable_exercises avant une modification complète. Les champs facultatifs omis sont conservés pour une entrée identifiée par ordre et exercice_id. Utiliser null pour effacer les paramètres facultatifs qui l’acceptent.','Les paramètres standard avec valeur par défaut sont remplacés ; la liste exercices est complète, les entrées absentes sont retirées.','Les champs techniques sont consultables dans les résultats bruts ; ils ne sont pas acceptés en écriture. Les entraînements réalisés et leurs mesures ne font pas partie de la programmation.']}}
 export function fmt(seconds:number){const n=Math.max(0,Math.round(seconds));return `${Math.floor(n/60).toString().padStart(2,'0')}:${(n%60).toString().padStart(2,'0')}`}
 export function editableExercise(e:Json){return Object.fromEntries(Object.keys(fieldMap.exercise).filter(k=>e[k]!==undefined).map(k=>[k,k==='parametres_defaut'?editableFormat(e[k]):e[k]]))}
 export function editableSession(m:Json){
@@ -69,6 +68,7 @@ export function editableSession(m:Json){
  out.duree_estimee=fmt((m.duree_min??0)*60);
  out.exercices=m.exercices.map((e:Json)=>{const x:Json={};for(const [key,stored] of Object.entries(fieldMap.entry)){if(e[stored]!==undefined)x[key]=e[stored]}
  x.mesure=e.mesure??(e.exercice_id==='marche_escargot'?'distance':e.duree_s>0?'duration':e.reps_max>0?'reps':'execution');
+ x.repetitions=Math.max(e.reps_min??0,e.reps_max??0);
  x.duree=fmt(e.duree_s??0);x.repos=fmt(e.repos_s??0);
  if(e.approche_repos_s!==undefined)x.repos_approche=fmt(e.approche_repos_s);
  if(e.durees_s)x.durees=e.durees_s.map(fmt);
@@ -79,7 +79,7 @@ export function sessionModel(input:z.output<typeof sessionSchema>,previous?:Json
  const m:Json={...previous,...input,duree_min:input.duree_estimee/60,version:(previous?.version??0)+1,actif_du:input.actif_du??previous?.actif_du??new Date().toISOString().slice(0,10),actif_au:input.actif_au??previous?.actif_au??'',archive:input.archive??previous?.archive??false};delete m.duree_estimee;
  m.exercices=input.exercices.map((e,i)=>{const order=e.ordre??i+1;const old=previous?.exercices.find((x:Json)=>x.ordre===order&&x.exercice_id===e.exercice_id);const out:Json={...old};
  for(const [key,stored] of Object.entries(fieldMap.entry)){const v=(e as Json)[key];if(v!==undefined){if(v===null)delete out[stored];else out[stored]=v}}
- delete out.cycle;delete out.steps;out.ordre=order;out.format??='';out.revision=(old?.revision??0)+1;delete out.duree_totale_s;delete out.repos_total_s;
+ out.reps_min=out.reps_max=e.repetitions;delete out.cycle;delete out.steps;out.ordre=order;out.format??='';out.revision=(old?.revision??0)+1;delete out.duree_totale_s;delete out.repos_total_s;
  if(out.intercalaire_de.length)out.repos_s=0;
  return out});m.icon_id=input.icon_id??previous?.icon_id??inferWorkoutIcon(m);return m;
 }
@@ -89,7 +89,7 @@ export function validateModel(m:Json,catalogue:Json[]){
  for(const e of m.exercices){if(orders.has(e.ordre))throw Error('Chaque ordre doit être unique.');orders.set(e.ordre,e)}
  for(const e of m.exercices){
  if(!ids.has(e.exercice_id))throw Error('Exercice inconnu : '+e.exercice_id);
- if(e.reps_max<e.reps_min||e.mesure==='reps'&&e.reps_min<=0)throw Error('Répétitions invalides : 0 < reps_min <= reps_max.');
+ if(e.reps_max!==e.reps_min||e.mesure==='reps'&&(!Number.isInteger(e.reps_max)||e.reps_max<=0))throw Error('Indique un nombre entier positif de répétitions.');
  if(e.mesure==='duration'&&e.duree_s<=0&&!e.durees_s?.length)throw Error('Indique une durée positive.');
  if(e.mesure==='distance'&&!(e.distance_m>0))throw Error('Indique une distance positive.');
  if(e.durees_s&&e.mesure!=='duration')throw Error('durees nécessite mesure=duration.');

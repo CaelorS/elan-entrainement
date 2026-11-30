@@ -16,7 +16,7 @@ export function targetLabel(ex:Exercise,entry:Entry){
  switch(measureFor(ex,entry)){
   case 'duration':return entry.durees_s?.length?entry.durees_s.map(durationLabel).join(' / '):durationLabel(entry.duree_s);
   case 'distance':return `${number(distanceFor(ex,entry))} m`;
-  case 'reps':return `${entry.reps_min===entry.reps_max?entry.reps_max:`${entry.reps_min}–${entry.reps_max}`} répétitions`;
+  case 'reps':return `${Math.max(entry.reps_min,entry.reps_max)} répétitions`;
   default:return 'À réaliser';
  }
 }

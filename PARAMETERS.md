@@ -2,6 +2,7 @@
 
 Référence générée depuis les schémas MCP. Toutes les durées modifiables utilisent `MM:SS`. Les entraînements réalisés sont accessibles séparément en lecture seule, après autorisation de l’historique.
 
+- Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.
 - Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.
 - Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.
 - parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.
@@ -17,14 +18,13 @@ La fiche `elan_save_exercise.exercise.parametres_defaut` accepte également ces 
 
 ### Répétitions (`reps`)
 
-Séries et répétitions ; les charges restent dans reference_kg, indépendamment du format.
+Séries et nombre fixe de répétitions (repetitions), sans fourchette ; les charges restent dans reference_kg, indépendamment du format.
 
 ```json
 {
   "type": "reps",
   "series": 3,
-  "reps_min": 8,
-  "reps_max": 12,
+  "repetitions": 12,
   "repos": "02:00"
 }
 ```
@@ -113,8 +113,7 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 | exercice_id | exercice_id | Identifiant stable ; réutiliser pour modifier, nouveau pour créer. | — |
 | ordre | ordre | Ordre stable et unique ; omis = position dans la liste, à partir de 1. Les liens intercalaires utilisent cet ordre. | — |
 | series | series | Séries ou passages. | — |
-| reps_min | reps_min | Minimum de répétitions par série et par côté. | 0 |
-| reps_max | reps_max | Maximum de répétitions ; égal au minimum pour une cible fixe. | 0 |
+| repetitions | reps_max | Nombre fixe de répétitions par série et par côté ; positif pour mesure=reps. | 0 |
 | mesure | mesure | Répétitions, chronométré, mètres ou exécution libre. | — |
 | duree | duree_s | Durée par série/côté. | "00:00" |
 | repos | repos_s | Repos des séries ; forcé à 00:00 pour un intercalaire. | "00:00" |

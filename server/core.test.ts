@@ -4,12 +4,12 @@ import {createElanHandler,sessionSchema,type Snapshot} from './core.ts';
 function fixture(){let state:Snapshot={program:{catalogue:[],modeles:[]},catalogue:[],revision:0,can_write:true};return {read:async()=>structuredClone(state),write:async(program:Snapshot['program'],revision:number)=>{if(revision!==state.revision)throw Error('conflict');state={...state,program,revision:revision+1};return state},readOnly:()=>{state.can_write=false}}}
 async function rpc(repo:ReturnType<typeof fixture>,method:string,params:unknown={}){const res=await createElanHandler(repo).fetch(new Request('https://example.test/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})}));const body=await res.text();const parsed=JSON.parse(body.startsWith('event:')?body.split('\n').find(l=>l.startsWith('data:'))!.slice(5):body);return parsed}
 test('MCP handshake and discovery expose tools with valid input schemas',async()=>{const r=fixture();const init=await rpc(r,'initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'test',version:'1'}});assert.equal(init.result.serverInfo.name,'elan');const list=await rpc(r,'tools/list');assert.equal(list.result.tools.length,11);assert.ok(list.result.tools.find((t:any)=>t.name==='elan_save_session').inputSchema.properties.session)});
-test('MCP creates exercises and sessions, rejects stale writes and read-only writes',async()=>{const repo=fixture();const call=(name:string,args:unknown)=>rpc(repo,'tools/call',{name,arguments:args});let r=await call('elan_save_exercise',{revision:0,exercise:{id:'squat',nom:'Squat',type_charge:'barre'}});assert.equal(r.result.structuredContent.revision,1);r=await call('elan_save_session',{revision:1,session:{id:'lower',nom:'Bas du corps',jours:[1,4],exercices:[{exercice_id:'squat',series:3,reps_min:5,reps_max:5,mesure:'reps',repos:'03:00',repos_approche:'01:30'}]}});assert.equal(r.result.structuredContent.revision,2);assert.equal((await repo.read()).program.modeles[0].exercices[0].approche_repos_s,90);r=await call('elan_archive_session',{revision:1,id:'lower',archive:true});assert.equal(r.result.isError,true);repo.readOnly();r=await call('elan_archive_session',{revision:2,id:'lower',archive:true});assert.equal(r.result.isError,true)});
+test('MCP creates exercises and sessions, rejects stale writes and read-only writes',async()=>{const repo=fixture();const call=(name:string,args:unknown)=>rpc(repo,'tools/call',{name,arguments:args});let r=await call('elan_save_exercise',{revision:0,exercise:{id:'squat',nom:'Squat',type_charge:'barre'}});assert.equal(r.result.structuredContent.revision,1);r=await call('elan_save_session',{revision:1,session:{id:'lower',nom:'Bas du corps',jours:[1,4],exercices:[{exercice_id:'squat',series:3,repetitions:5,mesure:'reps',repos:'03:00',repos_approche:'01:30'}]}});assert.equal(r.result.structuredContent.revision,2);assert.equal((await repo.read()).program.modeles[0].exercices[0].approche_repos_s,90);r=await call('elan_archive_session',{revision:1,id:'lower',archive:true});assert.equal(r.result.isError,true);repo.readOnly();r=await call('elan_archive_session',{revision:2,id:'lower',archive:true});assert.equal(r.result.isError,true)});
 test('invalid durations and references cannot create corrupt sessions',async()=>{assert.equal(sessionSchema.safeParse({id:'x',nom:'x',exercices:[{exercice_id:'x',series:2,mesure:'duration',duree:'01:70'}]}).success,false);const repo=fixture();const r=await rpc(repo,'tools/call',{name:'elan_save_session',arguments:{revision:0,session:{id:'x',nom:'x',exercices:[{exercice_id:'missing',series:1,mesure:'duration',duree:'01:00'}]}}});assert.equal(r.result.isError,true);assert.equal((await repo.read()).revision,0)});
 test('all advanced parameters round-trip and omitted fields survive legacy edits',async()=>{
  const repo=fixture();const call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  for(const id of ['main','warm','insert']){const r=await call('elan_save_exercise',{revision:(await repo.read()).revision,exercise:{id,nom:id,type_charge:'poids_corps',audio_nom:id+'.m4a',statut:'actif',reference_kg:10}});assert.ok(!r.isError,JSON.stringify(r));assert.ok(r.structuredContent.exercise.reference_at)}
- const input={id:'full',nom:'Complète',pauses_explicites:true,exercices:[{exercice_id:'main',ordre:10,series:2,mesure:'reps',reps_min:5,reps_max:8,repos:'02:00',approche:true,repos_approche:'00:50',angle_deg:90,jours:[1,4],format:'Libre'},{exercice_id:'warm',ordre:20,series:1,mesure:'duration',duree:'00:45',consigne:'Doucement',cote:'gauche',echauffement:true},{exercice_id:'insert',ordre:30,series:1,mesure:'duration',duree:'00:45',intercalaire_de:[10],pause:{approche:true,index:2}},{exercice_id:'warm',ordre:40,series:2,mesure:'duration',durees:['00:20','00:30']}]};
+ const input={id:'full',nom:'Complète',pauses_explicites:true,exercices:[{exercice_id:'main',ordre:10,series:2,mesure:'reps',repetitions:8,repos:'02:00',approche:true,repos_approche:'00:50',angle_deg:90,jours:[1,4],format:'Libre'},{exercice_id:'warm',ordre:20,series:1,mesure:'duration',duree:'00:45',consigne:'Doucement',cote:'gauche',echauffement:true},{exercice_id:'insert',ordre:30,series:1,mesure:'duration',duree:'00:45',intercalaire_de:[10],pause:{approche:true,index:2}},{exercice_id:'warm',ordre:40,series:2,mesure:'duration',durees:['00:20','00:30']}]};
  let r=await call('elan_save_session',{revision:3,session:input});assert.ok(!r.isError,JSON.stringify(r));
  r=await call('elan_get_session',{id:'full'});const first=r.structuredContent;assert.equal(first.session.exercices[2].duree_s,45);assert.equal(first.session.exercices[1].duree_s,45);assert.equal(first.session.exercices[1].cote,'gauche');assert.equal(first.editable_session.exercices[1].cote,'gauche');
  let edit=first.editable_session;edit.nom='Renommée';r=await call('elan_save_session',{revision:first.revision,session:edit});assert.ok(!r.isError,JSON.stringify(r));
@@ -34,7 +34,7 @@ test('reference is discoverable and covers every model field',async()=>{
  const {fieldMap,managedFields}=await import('./parameters.ts');
  for(const [type,key] of [['Exercise','exercise'],['Model','session'],['Entry','entry']] as const){
  const body=types.match(new RegExp('export type '+type+'=\\{(.*)\\};'))![1].replace(/\{[^}]*\}/g,'OBJECT');
- const fields=body.split(';').map(s=>s.match(/^(\w+)\??:/)?.[1]).filter(x=>x&&x!=='steps'&&x!=='cycle').sort();
+ const fields=body.split(';').map(s=>s.match(/^(\w+)\??:/)?.[1]).filter(x=>x&&x!=='steps'&&x!=='cycle'&&x!=='reps_min').sort();
  const mapped=[...Object.values(fieldMap[key]),...Object.keys((managedFields as any)[key]??{})].sort();assert.deepEqual(mapped,fields,type);
  }
 });
@@ -57,7 +57,7 @@ test('icon discovery, defaults, manual edits and legacy clients round-trip throu
  const repo=fixture();const call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  const icons=(await call('elan_list_workout_icons',{})).structuredContent.icons;assert.equal(icons.length,20);
  await call('elan_save_exercise',{revision:0,exercise:{id:'squat',nom:'Squat'}});
- const session={id:'lower',nom:'Bas du corps',exercices:[{exercice_id:'squat',series:1,mesure:'reps',reps_min:5,reps_max:5}]};
+ const session={id:'lower',nom:'Bas du corps',exercices:[{exercice_id:'squat',series:1,mesure:'reps',repetitions:5}]};
  let r=await call('elan_save_session',{revision:1,session});assert.equal(r.structuredContent.editable_session.icon_id,'lower_body');
  for(const icon of icons){const state=await repo.read();r=await call('elan_save_session',{revision:state.revision,session:{...session,icon_id:icon.id}});assert.equal(r.structuredContent.editable_session.icon_id,icon.id)}
  r=await call('elan_save_session',{revision:(await repo.read()).revision,session});assert.equal(r.structuredContent.editable_session.icon_id,'cardio');
@@ -67,9 +67,9 @@ test('icon discovery, defaults, manual edits and legacy clients round-trip throu
 test('format tool changes all four formats, clears incompatible targets and preserves placement and history versions',async()=>{
  const repo=fixture(),call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'X',unilateral:true}});
- await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',ordre:7,series:2,mesure:'reps',reps_min:8,reps_max:10,repos:'02:00',jours:[2,5],note:'À conserver',angle_deg:90},{exercice_id:'x',ordre:8,series:1,mesure:'reps',reps_min:5,reps_max:5}]}});
+ await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',ordre:7,series:2,mesure:'reps',repetitions:10,repos:'02:00',jours:[2,5],note:'À conserver',angle_deg:90},{exercice_id:'x',ordre:8,series:1,mesure:'reps',repetitions:5}]}});
  const original=(await repo.read()).program.modeles[0];
- const formats=[{type:'duration',series:2,duree:'00:30',durees:['00:30','00:40']},{type:'distance',series:1,distance_m:2.5},{type:'execution',series:1},{type:'reps',series:3,reps_min:6,reps_max:8}];
+ const formats=[{type:'duration',series:2,duree:'00:30',durees:['00:30','00:40']},{type:'distance',series:1,distance_m:2.5},{type:'execution',series:1},{type:'reps',series:3,repetitions:8}];
  for(const settings of formats){
   const before=await repo.read(),r=await call('elan_set_exercise_format',{revision:before.revision,target:{type:'session',session_id:'s',ordre:7,exercice_id:'x'},settings});assert.ok(!r.isError,JSON.stringify(r));
   const after=await repo.read(),current=after.program.modeles.at(-1)!,e=current.exercices[0];assert.deepEqual(current.exercices[1],original.exercices[1]);assert.equal(e.note,'À conserver');assert.deepEqual(e.jours,[2,5]);assert.equal(e.angle_deg,90);assert.equal(e.ordre,7);assert.equal(r.structuredContent.settings.type,settings.type);assert.equal(after.revision,before.revision+1);assert.equal(after.program.modeles.length,before.program.modeles.length+1);
@@ -81,7 +81,7 @@ test('catalogue defaults are writable via both tools, round-trip and do not rewr
  const repo=fixture(),call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  let r=await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'X',parametres_defaut:{type:'duration',series:2,duree:'00:30'}}});assert.ok(!r.isError,JSON.stringify(r));assert.equal(r.structuredContent.exercise.parametres_defaut.duree_s,30);assert.equal(r.structuredContent.editable_exercise.parametres_defaut.duree,'00:30');
  r=await call('elan_save_exercise',{revision:1,exercise:r.structuredContent.editable_exercise});assert.ok(!r.isError,JSON.stringify(r));
- await call('elan_save_session',{revision:2,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',series:1,mesure:'reps',reps_min:5,reps_max:5}]}});
+ await call('elan_save_session',{revision:2,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',series:1,mesure:'reps',repetitions:5}]}});
  const original=(await repo.read()).program.modeles;
  r=await call('elan_set_exercise_format',{revision:3,target:{type:'defaults',exercice_id:'x'},settings:{type:'duration',series:1,duree:'00:30'}});assert.ok(!r.isError,JSON.stringify(r));assert.equal(r.structuredContent.exercise.parametres_defaut.duree_s,30);assert.deepEqual((await repo.read()).program.modeles,original);
  const read=(await call('elan_list_exercises',{})).structuredContent.editable_exercises[0];assert.equal(read.parametres_defaut.type,'duration');
@@ -92,7 +92,7 @@ test('format errors, stale revisions and read-only access never write',async()=>
  const repo=fixture(),call=(args:any)=>rpc(repo,'tools/call',{name:'elan_set_exercise_format',arguments:args});
  await rpc(repo,'tools/call',{name:'elan_save_exercise',arguments:{revision:0,exercise:{id:'x',nom:'X'}}});
  const target={type:'defaults',exercice_id:'x'},before=await repo.read();
- const invalid=[{type:'duration',series:1,duree:'00:00'},{type:'duration',series:1,duree:'30'},{type:'duration',series:2,duree:'00:30',durees:['00:30']},{type:'reps',series:2,reps_min:10,reps_max:5},{type:'distance',series:1,distance_m:-1},{type:'cycle',series:1,cycle:{count:1.5,work:'00:05',rest:'00:05'}},{type:'steps',steps:[{exercice_id:'unknown',duree:'00:30'}]},{type:'steps',steps:[]},{type:'execution',series:1,cycle:{count:2,work:'00:10',rest:'00:05'}}];
+ const invalid=[{type:'duration',series:1,duree:'00:00'},{type:'duration',series:1,duree:'30'},{type:'duration',series:2,duree:'00:30',durees:['00:30']},{type:'reps',series:2,repetitions:0},{type:'distance',series:1,distance_m:-1},{type:'cycle',series:1,cycle:{count:1.5,work:'00:05',rest:'00:05'}},{type:'steps',steps:[{exercice_id:'unknown',duree:'00:30'}]},{type:'steps',steps:[]},{type:'execution',series:1,cycle:{count:2,work:'00:10',rest:'00:05'}}];
  for(const settings of invalid){const r=await call({revision:1,target,settings});assert.ok(r.error||r.result?.isError,JSON.stringify(r));assert.deepEqual(await repo.read(),before)}
  const settings={type:'duration',series:1,duree:'00:30'};
  for(const args of [{revision:0,target,settings},{revision:1,target:{...target,exercice_id:'unknown'},settings},{revision:1,target:{type:'session',session_id:'none',ordre:1,exercice_id:'x'},settings}]){const r=await call(args);assert.ok(r.error||r.result?.isError);assert.deepEqual(await repo.read(),before)}
@@ -106,7 +106,7 @@ test('documented format examples parse and defaults remain compatible with the a
 test('changing an intercalaire keeps its assigned pause and rejects an incompatible sequence',async()=>{
  const repo=fixture(),call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'X',unilateral:true}});
- await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',pauses_explicites:true,exercices:[{exercice_id:'x',ordre:4,series:3,mesure:'reps',reps_min:5,reps_max:5,repos:'02:00'},{exercice_id:'x',ordre:9,series:1,mesure:'duration',duree:'01:40',intercalaire_de:[4],pause:{approche:false,index:2},jours:[1]}]}});
+ await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',pauses_explicites:true,exercices:[{exercice_id:'x',ordre:4,series:3,mesure:'reps',repetitions:5,repos:'02:00'},{exercice_id:'x',ordre:9,series:1,mesure:'duration',duree:'01:40',intercalaire_de:[4],pause:{approche:false,index:2},jours:[1]}]}});
  const target={type:'session',session_id:'s',ordre:9,exercice_id:'x'};
  const r=await call('elan_set_exercise_format',{revision:2,target,settings:{type:'duration',series:1,duree:'00:30'}});assert.ok(!r.isError,JSON.stringify(r));const e=(await repo.read()).program.modeles.at(-1)!.exercices[1];assert.deepEqual(e.intercalaire_de,[4]);assert.deepEqual(e.pause,{approche:false,index:2});assert.deepEqual(e.jours,[1]);assert.equal(e.cycle,undefined);assert.equal(e.duree_s,30);
  const before=await repo.read();for(const args of [{target,settings:{type:'steps',steps:[{exercice_id:'x',duree:'00:30'}]}},{target:{...target,ordre:99},settings:{type:'duration',series:1,duree:'00:30'}}]){const bad=await call('elan_set_exercise_format',{revision:3,...args});assert.equal(bad.isError,true);assert.deepEqual(await repo.read(),before)}
@@ -125,9 +125,22 @@ test('legacy repository reads expose explicit timed exercises and subsequent wri
 test('MCP accepts sequential inserts in one recovery and rejects a final-set pause',async()=>{
  const repo=fixture(),call=async(name:string,args:unknown)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
  await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'Exercice'}});
- const entries=[{exercice_id:'x',ordre:1,series:3,mesure:'reps',reps_min:5,reps_max:5,repos:'02:00'},...[2,3].map(ordre=>({exercice_id:'x',ordre,series:1,mesure:'duration',duree:'00:40',intercalaire_de:[1],pause:{approche:false,index:1}}))];
+ const entries=[{exercice_id:'x',ordre:1,series:3,mesure:'reps',repetitions:5,repos:'02:00'},...[2,3].map(ordre=>({exercice_id:'x',ordre,series:1,mesure:'duration',duree:'00:40',intercalaire_de:[1],pause:{approche:false,index:1}}))];
  const saved=await call('elan_save_session',{revision:1,session:{id:'strength',nom:'Renforcement',pauses_explicites:true,exercices:entries}});
  assert.ok(!saved.isError,JSON.stringify(saved));
  const last=await call('elan_save_session',{revision:2,session:{id:'strength',nom:'Renforcement',pauses_explicites:true,exercices:entries.map(e=>e.ordre===3?{...e,pause:{approche:false,index:3}}:e)}});
  assert.equal(last.isError,true);assert.equal((await repo.read()).revision,2);
+});
+
+test('fixed repetitions round-trip and every MCP response hides legacy range aliases',async()=>{
+ const repo=fixture(),call=(name:string,args:unknown)=>rpc(repo,'tools/call',{name,arguments:args});
+ await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'X',parametres_defaut:{type:'reps',series:1,repetitions:20}}});
+ const saved=await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',series:2,mesure:'reps',repetitions:12}]}});
+ assert.ok(!saved.result.isError,JSON.stringify(saved));
+ const read=await call('elan_get_session',{id:'s'}),body=read.result.structuredContent;
+ assert.equal(body.session.exercices[0].repetitions,12);assert.equal(body.editable_session.exercices[0].repetitions,12);
+ assert.equal(body.exercises[0].parametres_defaut.repetitions,20);
+ assert.ok(!JSON.stringify(body).includes('reps_min'));assert.ok(!JSON.stringify(body).includes('reps_max'));
+ const wrong=await call('elan_save_session',{revision:2,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',series:2,mesure:'reps',reps_min:8,reps_max:12}]}});
+ assert.ok(wrong.result.isError);assert.equal((await repo.read()).revision,2);
 });

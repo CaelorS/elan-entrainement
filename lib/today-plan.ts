@@ -18,3 +18,10 @@ export function todayPlan(models:Model[],sessions:Session[],date=new Date()){
  const remaining=candidates.filter(m=>!completed.has(m.id));
  return {scheduled,candidates,remaining,completed,next:remaining[0]};
 }
+
+export function weekDays(days:number[]):number[]{return [...days].sort((a,b)=>(a+6)%7-(b+6)%7)}
+/** Calendar order for the home list; multi-day sessions use their first weekday. */
+export function weekOrderedModels(models:Model[]):Model[]{
+ const rank=(m:Model)=>m.jours.length?Math.min(...m.jours.map(d=>(d+6)%7)):7;
+ return [...models].sort((a,b)=>rank(a)-rank(b)||Number(isMorningRoutine(b))-Number(isMorningRoutine(a)));
+}

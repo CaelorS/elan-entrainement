@@ -8,7 +8,7 @@ import {programSchema} from '../lib/backup.ts';
 import type {Program,Entry} from '../lib/types.ts';
 const program=JSON.parse(readFileSync(new URL('../public/data/programme.json',import.meta.url),'utf8')) as Program;
 const ex=program.catalogue.find(e=>e.id==='knee_to_wall')!;
-const model=program.modeles[0],base:Entry={...defaultExerciseEntry(ex),mesure:'reps',series:2,reps_min:10,reps_max:12,ordre:3,repos_s:60,jours:[2,5],note:'Garder le talon au sol',pause:{approche:false,index:1},intercalaire_de:[2]};
+const model=program.modeles[0],base:Entry={...defaultExerciseEntry(ex),mesure:'reps',series:2,reps_min:12,reps_max:12,ordre:3,repos_s:60,jours:[2,5],note:'Garder le talon au sol',pause:{approche:false,index:1},intercalaire_de:[2]};
 test('changing repetitions to timed holds preserves placement, schedule and series and creates 30 seconds per side',()=>{
  const before=structuredClone(base),entry=changeExerciseFormat(ex,base,'duration');
  assert.deepEqual(base,before);assert.equal(entry.duree_s,30);assert.equal(entry.reps_min,0);assert.equal(entry.reps_max,0);
