@@ -2,9 +2,11 @@
 
 Référence générée depuis les schémas MCP. Toutes les durées modifiables utilisent `MM:SS`. Les entraînements réalisés sont accessibles séparément en lecture seule, après autorisation de l’historique.
 
+- Estimation : 5 s par répétition (minimum 10 s par série), durée prescrite, 10 s par mètre (minimum 20 s), ou 30 s en exécution libre. Approches, côtés, préparations et validations automatiques sont inclus. Les intercalaires partagent le repos : pas de double comptage. Le MCP expose la base non personnalisée pour tous les jours, avec préparation de 5 s ; l’application applique les filtres du jour et les réglages personnels.
+- Le coefficient personnel A est la moyenne des ratios durée active / base initiale sur les 10 dernières séances éligibles, ou 1 sans mesure. Historique ancien non instrumenté, séances abandonnées ou incomplètes exclus ; pauses manuelles déduites. Le coefficient ne modifie jamais les consignes ni les minuteurs. Les durées fixes constituent un plancher.
 - Les approches sont personnalisables avec approches : liste ordonnée de {charge_pct, repetitions, repos (MM:SS)}. La charge cible suit la charge de travail sélectionnée au lancement, avec arrondi matériel. 0 % = barre vide ou sans charge. Une pause existe après chaque approche avec repos positif, y compris avant la première série de travail. [] désactive ; omis conserve. Pour retirer une approche qui accueille un intercalaire, replacer celui-ci dans une pause valide dans la même modification.
 - Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.
-- Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.
+- Par défaut aucun repos après la dernière série. repos_apres_derniere_serie=true sur une séance active ce repos pour ses exercices ; une valeur sur une entrée prime sur la séance. Durée = repos. Les intercalaires n’ajoutent pas de repos. La pause finale peut accueillir des intercalaires. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.
 - Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.
 - parametres_defaut dans elan_save_exercise configure uniquement les futurs ajouts ; les séances existantes gardent leurs paramètres. Le champ format des entrées est un ancien texte libre : ce n’est pas le sélecteur de format.
 - Lire editable_session/ editable_exercises avant une modification complète. Les champs facultatifs omis sont conservés pour une entrée identifiée par ordre et exercice_id. Utiliser null pour effacer les paramètres facultatifs qui l’acceptent.
@@ -104,12 +106,13 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 
 | Champ MCP | Stockage | Description | Défaut |
 |---|---|---|---|
+| repos_apres_derniere_serie | repos_apres_derniere_serie | Repos après la dernière série : false par défaut ; utilise la durée repos. Dans une séance, omission = conserver ou hériter du réglage de séance. | — |
 | id | id | Identifiant stable ; réutiliser pour modifier, nouveau pour créer. | — |
 | icon_id | icon_id | Illustration : identifiant de elan_list_workout_icons. Omission : conserver le choix existant, sinon attribution automatique. | — |
 | nom | nom | Titre de la séance. | — |
 | sous_titre | sous_titre | Sous-titre. | "" |
 | jours | jours | 0 dimanche, 1 lundi … 6 samedi ; [] = à la carte. | [] |
-| duree_estimee | duree_min | Durée indicative MM:SS. | "00:00" |
+| duree_estimee | duree_min | Champ hérité de compatibilité. Le serveur et l’application recalculent la durée à partir des exercices ; cette valeur ne remplace pas le calcul. | "00:00" |
 | pauses_explicites | pauses_explicites | Placement précis des intercalaires via pause ; sinon placement automatique. | — |
 | archive | archive | Archivée si true ; conservée si omis lors d’une modification. | — |
 | actif_du | actif_du | Début de validité YYYY-MM-DD, vide = sans borne ; création : date du jour. | — |
@@ -120,6 +123,7 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 
 | Champ MCP | Stockage | Description | Défaut |
 |---|---|---|---|
+| repos_apres_derniere_serie | repos_apres_derniere_serie | Dérogation pour cet exercice : true ajoute le repos final, false le retire, null rétablit le réglage de séance ; omis conserve. | — |
 | cote | cote | Côté imposé pour cette occurrence ; omis ou null = utiliser le réglage unilatéral de la fiche. | — |
 | consigne | consigne | Consigne propre à cette occurrence ; null = consigne du catalogue. | — |
 | echauffement | echauffement | Exécution comme échauffement, sans charge ni progression. | — |
@@ -147,7 +151,7 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 | Champ MCP | Stockage | Description | Défaut |
 |---|---|---|---|
 | approche | approche | Pause après une série d’approche si true, de travail sinon. | — |
-| index | index | Numéro de série à partir de 1, strictement inférieur au nombre de séries de travail : aucun repos après la dernière. Plusieurs intercalaires peuvent partager une pause, dans leur ordre. | — |
+| index | index | Numéro de série à partir de 1, au maximum égal au nombre de séries si repos_apres_derniere_serie est actif, sinon strictement inférieur. Plusieurs intercalaires peuvent partager une pause, dans leur ordre. | — |
 
 ## Champs techniques en lecture seule
 
@@ -210,6 +214,7 @@ Découverte : `elan_list_workout_icons`. Choix via `elan_save_session.session.ic
   },
   "fields": {
     "session": [
+      "estimation",
       "seance_uuid",
       "date",
       "seance_id",
@@ -264,6 +269,7 @@ Découverte : `elan_list_workout_icons`. Choix via `elan_save_session.session.ic
     ]
   },
   "units": {
+    "estimation": "Métadonnées de mesure (version, base_s initiale non corrigée, actif_s hors pauses, pauses_s, coefficient figé, eligible). Absentes des anciennes séances. Lecture seule.",
     "duree": "MM:SS ajouté pour la présentation ; null si durée inconnue.",
     "duree_min": "Minutes brutes stockées, potentiellement décimales.",
     "duree_s": "Secondes brutes stockées par série.",

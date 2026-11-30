@@ -11,7 +11,7 @@ test('slot checks its own duration even with plenty of rest elsewhere',()=>{cons
 
 test('editing sets inside an explicit pause preserves the requested count',()=>{const m=explicitPauses(model,cat);m.exercices[1].series=2;const next=explicitPauses(m,cat);assert.equal(next.exercices[1].series,2);assert.equal(next.exercices.length,m.exercices.length);const tasks=compile(next,{modeles:[next],catalogue:cat},false,-1);assert.equal(tasks.find(t=>t.kind==='rest'&&!t.approach&&t.index===1)?.fillers?.length,2)});
 
-test('repetition inserts have no implicit time constraint, including unilateral sets',()=>{const catalogue=[cat[0],{...cat[1],unilateral:true}];const m=explicitPauses({...model,exercices:[main,{...insert,series:1,duree_s:0,reps_min:10,reps_max:10,mesure:'reps'}]},catalogue);m.exercices[1].series=2;assert.equal(restBudget(m,catalogue).reports[0].missing,0);assert.equal(restBudget(m,catalogue).reports[0].required,0);assert.equal(fitRest(m,catalogue).exercices[0].repos_s,180)});
+test('repetition inserts budget five seconds per rep, including both sides',()=>{const catalogue=[cat[0],{...cat[1],unilateral:true}];const m=explicitPauses({...model,exercices:[main,{...insert,series:1,duree_s:0,reps_min:10,reps_max:10,mesure:'reps'}]},catalogue);m.exercices[1].series=2;assert.equal(restBudget(m,catalogue).reports[0].missing,20);assert.equal(restBudget(m,catalogue).reports[0].required,200);assert.equal(fitRest(m,catalogue).exercices[0].repos_s,200)});
 
 test('approach recovery defaults to half work recovery and an explicit value, including zero, wins',()=>{
  for(const [work,custom,expected] of [[200,undefined,100],[240,undefined,120],[200,45,45],[200,0,0]] as const){

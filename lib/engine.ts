@@ -1,7 +1,10 @@
+import {explicitPauses} from './pause-slots.ts';
+import {hasFinalRest} from './final-rest.ts';
+import {taskEstimate,executionCoefficient,learningMeasurement} from './workout-estimate.ts';
 import {approachSets} from './approaches.ts';
 import {normalizeModel} from './legacy-formats.ts';
 import {hasAngle,measureFor,hasWeight,hasLoad,distanceFor,estimatedSeconds,isGuided,manualLoadStep} from './activity.ts';
-import type {Program,Model,Entry,Exercise,Task,Session,Run,Row,Feedback} from './types';
+import type {Program,Model,Entry,Exercise,Task,Session,Run,Row,Feedback} from './types.ts';
 export const AUTO_VALIDATE_SECONDS=8;
 export const uid=()=>crypto.randomUUID();
 export const localDate=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -45,7 +48,7 @@ export function compile(model:Model,program:Program,reduced=false,day=new Date()
   work.forEach((task,i)=>{
    out.push(task);
    const finalInBlock=i===work.length-1;
-   if(finalInBlock||task.side==='gauche'&&!e.cote||e.repos_s<=0)return;
+   if(finalInBlock&&!hasFinalRest(e,model)||task.side==='gauche'&&!e.cote||e.repos_s<=0)return;
    const rest={...task,id:uid(),kind:'rest' as const,seconds:e.repos_s,fillers:[]};out.push(rest);slots.push(rest);
   });
   if((ex.categorie==='force'||hasAngle(ex))&&(measureFor(ex,e)!=='duration'||hasLoad(ex)||hasAngle(ex))&&blockIndex<main.length-1)out.push({id:uid(),kind:'review',ex,entry:e,index:e.series,side:'bilateral',approach:false,factor:1,reps:0,seconds:AUTO_VALIDATE_SECONDS});
@@ -97,7 +100,7 @@ export function enter(run:Run,cursor:number,now=Date.now()):Run {
 }
 export function confirmLoad(run:Run,now=Date.now()):Run {
  if(run.phase!=='CHARGE')return run;
- return {...run,confirmedLoads:[...new Set([...(run.confirmedLoads??[]),run.tasks[run.cursor].ex.id])],phase:'COUNTDOWN',phaseAt:now,deadline:now+5000};
+ return {...run,confirmedLoads:[...new Set([...(run.confirmedLoads??[]),run.tasks[run.cursor].ex.id])],phase:'COUNTDOWN',phaseAt:now,deadline:now+(run.transitionSeconds??5)*1000};
 }
 export function startExecution(run:Run,now=Date.now()):Run {
  if(!['COUNTDOWN','READY'].includes(run.phase)||run.pausedAt!==null)return run;
@@ -107,7 +110,7 @@ export function startExecution(run:Run,now=Date.now()):Run {
 export function togglePause(run:Run,now=Date.now()):Run {
  if(run.pausedAt===null)return {...run,pausedAt:now};
  const delta=now-run.pausedAt,shift=(value?:number)=>value===undefined?undefined:value+delta;
- return {...run,pausedAt:null,phaseAt:run.phaseAt+delta,executionAt:shift(run.executionAt),executionEnd:shift(run.executionEnd),deadline:run.deadline===null?null:run.deadline+delta,restDeadline:shift(run.restDeadline),fillerAt:run.fillerAt+delta,fillerDeadline:run.fillerDeadline===null?null:run.fillerDeadline+delta};
+ return {...run,pausedSeconds:(run.pausedSeconds??0)+delta/1000,pausedAt:null,phaseAt:run.phaseAt+delta,executionAt:shift(run.executionAt),executionEnd:shift(run.executionEnd),deadline:run.deadline===null?null:run.deadline+delta,restDeadline:shift(run.restDeadline),fillerAt:run.fillerAt+delta,fillerDeadline:run.fillerDeadline===null?null:run.fillerDeadline+delta};
 }
 export function restartTimer(run:Run,target:'activity'|'rest'='activity',now=Date.now()):Run {
  const task=run.tasks[run.cursor],at=run.pausedAt??now;
@@ -121,8 +124,11 @@ export function restartTimer(run:Run,target:'activity'|'rest'='activity',now=Dat
 }
 export function nextSet(run:Run){return run.tasks.slice(run.cursor+1).find(t=>t.kind==='set')}
 export function isLastSet(run:Run){const task=run.tasks[run.cursor];return task?.kind==='set'&&task.entry.series>1&&!task.approach&&!isGuided(task)&&!run.tasks.slice(run.cursor+1).some(t=>t.kind==='set'&&t.ex.id===task.ex.id&&!t.approach)}
-export function makeRun(model:Model,program:Program,history:Session[],reduced:boolean,transitionSeconds=5):Run{const now=Date.now();if(model.id==='bloc_matin'&&![2,5].includes(new Date(now).getDay())){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);const moved=new Set(history.filter(s=>s.statut==='terminee'&&s.date===localDate(yesterday)).flatMap(s=>s.series.filter(r=>r.intercalaire).map(r=>r.exercice_id)));model={...model,exercices:model.exercices.filter(e=>!moved.has(e.exercice_id))}}const tasks=compile(model,program,reduced);const isometricTargets=isometricSuggestions(tasks,model.id,history);const suggestions:Run['suggestions']={};const loads:Run['loads']={};const bands:Run['bands']={};for(const t of tasks){if(!hasLoad(t.ex)||suggestions[t.ex.id])continue;suggestions[t.ex.id]=suggest(t.ex,t.entry,model.id,history);if(suggestions[t.ex.id].charge!==null)loads[t.ex.id]=suggestions[t.ex.id].charge!;const previous=history.flatMap(s=>s.series).filter(r=>r.exercice_id===t.ex.id&&r.charge_libelle).at(-1);if(previous)bands[t.ex.id]=previous.charge_libelle;}
- return enter({isometricTargets,transitionSeconds:Math.max(0,Math.min(60,Math.round(transitionSeconds))),uuid:uid(),model,tasks,cursor:0,phase:'COUNTDOWN',startedAt:now,phaseAt:now,deadline:null,pausedAt:null,rows:[],retours:{},loads,bands,reps:0,rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:null,fillerDone:[],suggestions,savedAt:now,rpe:null,note:'',reduced},0,now)}
+export function workoutModel(model:Model,history:Session[],now=Date.now()):Model{if(model.id==='bloc_matin'&&![2,5].includes(new Date(now).getDay())){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);const moved=new Set(history.filter(s=>s.statut==='terminee'&&s.date===localDate(yesterday)).flatMap(s=>s.series.filter(r=>r.intercalaire).map(r=>r.exercice_id)));model={...model,exercices:model.exercices.filter(e=>!moved.has(e.exercice_id))}}return model;}
+export function makeRun(model:Model,program:Program,history:Session[],reduced:boolean,transitionSeconds=5):Run{const now=Date.now();model=workoutModel(explicitPauses(model,program.catalogue),history,now);const tasks=compile(model,program,reduced);const isometricTargets=isometricSuggestions(tasks,model.id,history);const suggestions:Run['suggestions']={};const loads:Run['loads']={};const bands:Run['bands']={};for(const t of tasks){if(!hasLoad(t.ex)||suggestions[t.ex.id])continue;suggestions[t.ex.id]=suggest(t.ex,t.entry,model.id,history);if(suggestions[t.ex.id].charge!==null)loads[t.ex.id]=suggestions[t.ex.id].charge!;const previous=history.flatMap(s=>s.series).filter(r=>r.exercice_id===t.ex.id&&r.charge_libelle).at(-1);if(previous)bands[t.ex.id]=previous.charge_libelle;}
+ const transition=Math.max(0,Math.min(60,Math.round(transitionSeconds)));
+ const estimate=taskEstimate(tasks,transition),coefficient=executionCoefficient(history).value;
+ return enter({estimateVersion:1,estimateBaseSeconds:estimate.base,executionCoefficient:coefficient,pausedSeconds:0,isometricTargets,transitionSeconds:Math.max(0,Math.min(60,Math.round(transitionSeconds))),uuid:uid(),model,tasks,cursor:0,phase:'COUNTDOWN',startedAt:now,phaseAt:now,deadline:null,pausedAt:null,rows:[],retours:{},loads,bands,reps:0,rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:null,fillerDone:[],suggestions,savedAt:now,rpe:null,note:'',reduced},0,now)}
 export function taskLoad(run:Run,t:Task,barKg:number){if(!hasWeight(t.ex))return 0;const base=run.loads[t.ex.id]??0;if(!t.approach)return base;const minimum=t.ex.type_charge==='barre'?barKg:0;const step=t.ex.type_charge==='barre'?2:1;if(t.factor===0)return minimum;return Math.max(minimum,Math.round(base*t.factor/step)*step);}
 export function completeExecution(run:Run,now=Date.now(),barKg=20,auto=false):Run {
  if(run.phase!=='EXECUTION'||run.pausedAt!==null)return run;
@@ -150,17 +156,17 @@ export function rowFor(run:Run,t:Task,barKg:number,auto:boolean,filler=false,now
  return {commentaire:!filler&&!guided?run.setNote:undefined,angle_deg:t.ex.id==='squat_isometrique'?run.angle_deg:undefined,uuid:uid(),seance_uuid:run.uuid,date:localDate(new Date(run.startedAt)),heure_debut:new Date(start).toISOString(),seance_id:run.model.id,exercice_id:t.ex.id,index_serie:t.index,cote:t.side,charge_kg:guided?0:taskLoad(run,t,barKg),charge_applicable:!guided&&hasWeight(t.ex),charge_libelle:!guided&&hasLoad(t.ex)?run.bands[t.ex.id]??'':'',mesure:measure,distance_m:measure==='distance'?(filler?distanceFor(t.ex,t.entry):run.distance_m??distanceFor(t.ex,t.entry)):undefined,reps_prevues:measure==='reps'?t.reps:0,reps_faites:measure==='reps'?(filler?run.filler_reps??t.reps:run.reps):0,duree_s:measure==='duration'&&!filler?(run.duration_s??elapsed):elapsed,rir_ressenti:measure==='reps'&&!guided&&!t.approach?run.rir:null,approche:t.approach,valide_auto:auto,intercalaire:filler,echauffement:!!t.warmup};
 }
 export function getRecords(rows:Row[],history:Session[]){return [...new Set(rows.filter(r=>!r.approche&&r.charge_kg>0).map(r=>r.exercice_id))].flatMap(id=>{const current=rows.filter(r=>r.exercice_id===id&&!r.approche&&!r.intercalaire&&!r.echauffement);const old=history.filter(s=>s.statut==='terminee').flatMap(s=>s.series).filter(r=>r.exercice_id===id&&!r.approche&&!r.intercalaire&&!r.echauffement);const max=Math.max(...current.map(r=>r.charge_kg)),prev=Math.max(0,...old.map(r=>r.charge_kg));return max>prev?[{id,old:prev,value:max}]:[]})}
-export function finishRun(run:Run,history:Session[],status:Session['statut']='terminee'):Session{const now=run.finishedAt??Date.now();if(run.phase==='BILAN')status='terminee';return {seance_uuid:run.uuid,date:localDate(new Date(run.startedAt)),seance_id:run.model.id,seance_version:run.model.version,nom:run.model.nom,heure_debut:new Date(run.startedAt).toISOString(),heure_fin:new Date(now).toISOString(),duree_min:Math.round((now-run.startedAt)/6000)/10,exercices_prevus:new Set(run.tasks.filter(t=>t.kind==='set'&&!t.warmup).map(t=>t.ex.id)).size,exercices_faits:new Set(run.rows.filter(r=>!r.approche&&!r.intercalaire&&!r.echauffement).map(r=>r.exercice_id)).size,volume_kg:run.rows.filter(r=>!r.approche&&!r.intercalaire&&!r.echauffement).reduce((n,r)=>n+r.charge_kg*r.reps_faites,0),rpe_global:run.rpe,ressenti:run.note,records:getRecords(run.rows,history).map(x=>x.id),statut:status,series:run.rows,retours:Object.entries(run.retours).map(([id,retour])=>({uuid:uid(),seance_uuid:run.uuid,date:localDate(new Date(run.startedAt)),exercice_id:id,retour,saisi_en:'bilan_seance'}))}}
+export function finishRun(run:Run,history:Session[],status:Session['statut']='terminee'):Session{const now=run.finishedAt??Date.now();if(run.phase==='BILAN')status='terminee';return {estimation:learningMeasurement(run,status,now),seance_uuid:run.uuid,date:localDate(new Date(run.startedAt)),seance_id:run.model.id,seance_version:run.model.version,nom:run.model.nom,heure_debut:new Date(run.startedAt).toISOString(),heure_fin:new Date(now).toISOString(),duree_min:Math.round((now-run.startedAt)/6000)/10,exercices_prevus:new Set(run.tasks.filter(t=>t.kind==='set'&&!t.warmup).map(t=>t.ex.id)).size,exercices_faits:new Set(run.rows.filter(r=>!r.approche&&!r.intercalaire&&!r.echauffement).map(r=>r.exercice_id)).size,volume_kg:run.rows.filter(r=>!r.approche&&!r.intercalaire&&!r.echauffement).reduce((n,r)=>n+r.charge_kg*r.reps_faites,0),rpe_global:run.rpe,ressenti:run.note,records:getRecords(run.rows,history).map(x=>x.id),statut:status,series:run.rows,retours:Object.entries(run.retours).map(([id,retour])=>({uuid:uid(),seance_uuid:run.uuid,date:localDate(new Date(run.startedAt)),exercice_id:id,retour,saisi_en:'bilan_seance'}))}}
 
 // Skip remaining sets/sides in this block, along with their rests and review.
 export function skipExercise(run:Run,now=Date.now()):Run{
  const t=run.tasks[run.cursor];if(!t||!['ISOMETRIC','CHARGE','READY','COUNTDOWN','EXECUTION'].includes(run.phase))return run;
  const next=run.tasks.findIndex((x,i)=>i>run.cursor&&x.kind==='set'&&(x.entry.ordre!==t.entry.ordre||x.ex.id!==t.ex.id));
- return enter({...run,restCursor:undefined,restDeadline:undefined},next<0?run.tasks.length:next,now);
+ return enter({...run,estimateExcluded:true,restCursor:undefined,restDeadline:undefined},next<0?run.tasks.length:next,now);
 }
 export function skipFiller(run:Run):Run{
  if(run.phase!=='REST')return run;
- return {...run,fillerIndex:run.tasks[run.cursor].fillers?.length??0,fillerDeadline:null,filler_reps:undefined,angle_deg:undefined};
+ return {...run,estimateExcluded:true,fillerIndex:run.tasks[run.cursor].fillers?.length??0,fillerDeadline:null,filler_reps:undefined,angle_deg:undefined};
 }
 
 // Move directly into the next set; only an unknown load still needs user input.

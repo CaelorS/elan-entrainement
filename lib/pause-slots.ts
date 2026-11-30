@@ -1,7 +1,7 @@
 import {relocateFinalPauses} from './rest-layout.ts';
 import {compile} from './engine.ts';
 import {exerciseDuration} from './library.ts';
-import type {Model,Exercise,Entry} from './types';
+import type {Model,Exercise,Entry} from './types.ts';
 export function pauseSlots(model:Model,catalogue:Exercise[]){
  return compile({...model,pauses_explicites:true},{modeles:[model],catalogue},false,-1,false).filter(t=>t.kind==='rest').map(t=>({parent:t.entry.ordre,approche:t.approach,index:t.index,seconds:t.seconds}));
 }

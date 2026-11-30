@@ -1,3 +1,4 @@
+import {hasFinalRest} from './final-rest.ts';
 import {approachSets} from './approaches.ts';
 import type {Model} from './types.ts';
 // Older programmes assigned inserts after the final set. Move those occurrences
@@ -7,7 +8,7 @@ export function relocateFinalPauses(model:Model):Model{
  const roots=model.exercices.filter(e=>!e.intercalaire_de.length);
  const slots=roots.flatMap(e=>[
   ...approachSets(e).flatMap((a,i)=>a.repos_s>0?[{parent:e.ordre,approche:true,index:i+1}]:[]),
-  ...(e.repos_s>0?Array.from({length:Math.max(0,e.series-1)},(_,i)=>({parent:e.ordre,approche:false,index:i+1})):[])
+  ...(e.repos_s>0?Array.from({length:Math.max(0,e.series-(hasFinalRest(e,model)?0:1))},(_,i)=>({parent:e.ordre,approche:false,index:i+1})):[])
  ]);
  const key=(s:typeof slots[number])=>`${s.parent}:${s.approche}:${s.index}`;
  const count=new Map<string,number>();

@@ -32,7 +32,7 @@ export function duplicateInsert(model:Model,order:number):Model{
  const source=model.exercices.find(e=>e.ordre===order);if(!source?.intercalaire_de.length)return model;
  const copy={...structuredClone(source),pause:undefined,ordre:Math.max(...model.exercices.map(e=>e.ordre))+1};return {...model,exercices:[...model.exercices,copy]};
 }
-export function restBudget(model:Model,catalogue:import('./types').Exercise[]){
+export function restBudget(model:Model,catalogue:import('./types.ts').Exercise[]){
  const tasks=compile(model,{catalogue,modeles:[model]},false,-1,false);
  const slots=tasks.filter(t=>t.kind==='rest').map(t=>({order:t.entry.ordre,seconds:t.seconds,approach:t.approach,index:t.index,used:false,consumed:0}));
  const reports=model.exercices.filter(e=>!e.intercalaire_de.length).map(e=>({order:e.ordre,available:slots.filter(s=>s.order===e.ordre).reduce((n,s)=>n+s.seconds,0),required:0,missing:0,extraSlots:0,conflicts:[] as {exerciseId:string;approach:boolean;index:number;available:number;required:number;missing:number;unplaced:boolean}[]}));
@@ -50,7 +50,7 @@ export function restBudget(model:Model,catalogue:import('./types').Exercise[]){
  }
  for(const e of model.exercices.filter(e=>e.intercalaire_de.length).sort((a,b)=>a.intercalaire_de.length-b.intercalaire_de.length)){
   const ex=catalogue.find(x=>x.id===e.exercice_id);if(!ex)continue;
-  const perSide=(i:number)=>e.cycle?e.cycle.count*(e.cycle.work_s+e.cycle.rest_s):measureFor(ex,e)==='duration'?(e.durees_s?.[i]??e.duree_s):measureFor(ex,e)==='distance'?Math.max(20,(e.distance_m??0)*10):measureFor(ex,e)==='reps'?0:30;
+  const perSide=(i:number)=>e.cycle?e.cycle.count*(e.cycle.work_s+e.cycle.rest_s):measureFor(ex,e)==='duration'?(e.durees_s?.[i]??e.duree_s):measureFor(ex,e)==='distance'?Math.max(20,(e.distance_m??0)*10):measureFor(ex,e)==='reps'?Math.max(10,e.reps_max*5):30;
   const durations=Array.from({length:e.series},(_,i)=>Math.ceil(perSide(i)*(e.cote?1:ex.unilateral?2:1)));
   const eligible=slots.filter(s=>e.intercalaire_de.includes(s.order));const total=durations.reduce((n,v)=>n+v,0);
   const groups=eligible.some(s=>s.seconds>=total)?[total]:durations;
@@ -58,7 +58,7 @@ export function restBudget(model:Model,catalogue:import('./types').Exercise[]){
  }
  return {reports,slots};
 }
-export function fitRest(model:Model,catalogue:import('./types').Exercise[],orders?:number[]):Model{
+export function fitRest(model:Model,catalogue:import('./types.ts').Exercise[],orders?:number[]):Model{
  const {reports}=restBudget(model,catalogue);
  const fixed={...model,exercices:model.exercices.map(e=>{
   const report=reports.find(r=>r.order===e.ordre);
@@ -71,24 +71,24 @@ export function fitRest(model:Model,catalogue:import('./types').Exercise[],order
  })};
  return withRestTotals(fixed,catalogue);
 }
-export function withRestTotals(fixed:Model,catalogue:import('./types').Exercise[]):Model{
+export function withRestTotals(fixed:Model,catalogue:import('./types.ts').Exercise[]):Model{
  const final=restBudget(fixed,catalogue).reports;
  return {...fixed,exercices:fixed.exercices.map(e=>({...e,repos_total_s:final.find(r=>r.order===e.ordre)?.available??0,duree_totale_s:exerciseDuration(catalogue.find(x=>x.id===e.exercice_id),e,fixed,catalogue)}))};
 }
 
 // Warn only about a new or worsened shortage, not an unrelated pre-existing one.
-export function newRestIssues(draft:Model,catalogue:import('./types').Exercise[],previous?:Model,previousCatalogue=catalogue){
+export function newRestIssues(draft:Model,catalogue:import('./types.ts').Exercise[],previous?:Model,previousCatalogue=catalogue){
  const keyed=(model:Model,cat:typeof catalogue)=>{const counts=new Map<string,number>();return restBudget(model,cat).reports.map(report=>{const id=model.exercices.find(e=>e.ordre===report.order)!.exercice_id;const n=counts.get(id)??0;counts.set(id,n+1);return {key:`${id}:${n}`,report}})};
  const old=new Map(previous?keyed(previous,previousCatalogue).map(x=>[x.key,x.report]):[]);
  return keyed(draft,catalogue).filter(({key,report})=>{const before=old.get(key);return (report.missing>0||report.extraSlots>0)&&(!before||report.missing>before.missing||report.extraSlots>before.extraSlots)}).map(x=>x.report);
 }
 
-export function exerciseDuration(ex:import('./types').Exercise|undefined,entry:Entry,model?:Model,catalogue:import('./types').Exercise[]=ex?[ex]:[]):number{
+export function exerciseDuration(ex:import('./types.ts').Exercise|undefined,entry:Entry,model?:Model,catalogue:import('./types.ts').Exercise[]=ex?[ex]:[]):number{
  if(!ex)return 0;
  if(entry.steps?.length)return entry.steps.reduce((n,s)=>n+s.duree_s,0);
  if(entry.intercalaire_de.length){
   const sides=entry.cote?1:ex.unilateral?2:1;let work=0;
-  for(let i=0;i<entry.series;i++)work+=entry.cycle?entry.cycle.count*(entry.cycle.work_s+entry.cycle.rest_s):measureFor(ex,entry)==='duration'?(entry.durees_s?.[i]??entry.duree_s):measureFor(ex,entry)==='reps'?0:measureFor(ex,entry)==='distance'?Math.max(20,(entry.distance_m??0)*10):30;
+  for(let i=0;i<entry.series;i++)work+=entry.cycle?entry.cycle.count*(entry.cycle.work_s+entry.cycle.rest_s):measureFor(ex,entry)==='duration'?(entry.durees_s?.[i]??entry.duree_s):measureFor(ex,entry)==='reps'?Math.max(10,entry.reps_max*5):measureFor(ex,entry)==='distance'?Math.max(20,(entry.distance_m??0)*10):30;
   return Math.round(work*sides);
  }
  const plan=model??({exercices:[entry]} as Model);

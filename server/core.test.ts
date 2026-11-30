@@ -157,3 +157,22 @@ test('MCP custom approaches round-trip, preserve omitted settings and validate v
  const invalid=await call('elan_set_exercise_format',{revision:4,target:{type:'session',session_id:'s',ordre:1,exercice_id:'x'},settings:{type:'reps',series:2,repetitions:5,approches:approches.slice(0,1)}});assert.ok(invalid.result.isError,'cannot orphan the insert in approach four');
  const malformed=await call('elan_set_exercise_format',{revision:4,target:{type:'defaults',exercice_id:'x'},settings:{type:'reps',series:1,repetitions:5,approches:[{charge_pct:-1,repetitions:0,repos:'00:30'}]}});assert.ok(malformed.result.isError);assert.equal((await repo.read()).revision,4);
 });
+
+test('last-set rest round-trips, inherits session, validates final inserts and supports all format tools',async()=>{
+ const repo=fixture();const call=async(name:string,args:any)=>(await rpc(repo,'tools/call',{name,arguments:args})).result;
+ await call('elan_save_exercise',{revision:0,exercise:{id:'main',nom:'Main'}});
+ const input={id:'finalrest',nom:'Final rest',repos_apres_derniere_serie:true,pauses_explicites:true,exercices:[{exercice_id:'main',ordre:1,series:1,mesure:'reps',repetitions:10,repos:'01:00'},{exercice_id:'main',ordre:2,series:1,mesure:'duration',duree:'00:20',intercalaire_de:[1],pause:{approche:false,index:1}}]};
+ let r=await call('elan_save_session',{revision:1,session:input});assert.ok(!r.isError,JSON.stringify(r));
+ let read=await call('elan_get_session',{id:input.id});assert.equal(read.structuredContent.editable_session.repos_apres_derniere_serie,true);
+ let edit=read.structuredContent.editable_session;edit.exercices[0].repos_apres_derniere_serie=false;
+ r=await call('elan_save_session',{revision:2,session:edit});assert.equal(r.isError,true); // must relocate the insert first
+ edit.exercices[0].repos_apres_derniere_serie=null;
+ r=await call('elan_save_session',{revision:2,session:edit});assert.ok(!r.isError,JSON.stringify(r));
+ for(const settings of [{type:'duration',series:1,duree:'00:30'},{type:'distance',series:1,distance_m:2},{type:'execution',series:1},{type:'reps',series:1,repetitions:4}]){
+  const revision=(await repo.read()).revision;
+  r=await call('elan_set_exercise_format',{revision,target:{type:'defaults',exercice_id:'main'},settings:{...settings,repos:'00:10',repos_apres_derniere_serie:true}});
+  assert.ok(!r.isError,JSON.stringify(r));assert.equal(r.structuredContent.settings.repos_apres_derniere_serie,true);
+ }
+ read=await call('elan_get_session',{id:input.id});assert.equal(read.structuredContent.editable_session.repos_apres_derniere_serie,true);
+ assert.notEqual(read.structuredContent.editable_session.duree_estimee,'00:00');
+});

@@ -1,3 +1,4 @@
+import {hasFinalRest} from './final-rest.ts';
 import type {Run} from './types.ts';
 import {enter,validateExecution,togglePause} from './engine.ts';
 
@@ -19,7 +20,7 @@ export function changeWorkoutExercise(run:Run,order:number,barKg:number,now=Date
  const start=pendingStart(base);
  const pending=base.tasks.slice(start),chosen=pending.filter(t=>t.entry.ordre===order),deferred=pending.filter(t=>t.entry.ordre!==order);
  const tail=[...chosen,...deferred];
- while(tail.length&&tail.at(-1)!.kind!=='set')tail.pop();
+ while(tail.length&&tail.at(-1)!.kind!=='set'){const last=tail.at(-1)!;if(last.kind==='rest'&&hasFinalRest(last.entry,base.model))break;tail.pop()}
  const tasks=[...base.tasks.slice(0,start),...tail];
  if(base.phase==='REST'||base.phase==='REVIEW'||base.phase==='ISOMETRIC'&&base.setupPhase==='REST')return {...base,tasks,savedAt:now};
  return enter({...base,tasks,restDeadline:undefined,restCursor:undefined},start,now);

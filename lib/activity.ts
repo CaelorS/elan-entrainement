@@ -1,4 +1,4 @@
-import type {Entry,Exercise,Measure,Row,Task} from './types';
+import type {Entry,Exercise,Measure,Row,Task} from './types.ts';
 
 export function measureFor(ex:Exercise,entry:Entry):Measure {
  return entry.mesure??(ex.id==='marche_escargot'?'distance':entry.duree_s>0?'duration':entry.reps_max>0?'reps':'execution');
@@ -21,10 +21,10 @@ export function targetLabel(ex:Exercise,entry:Entry){
  }
 }
 export const entryLabel=(ex:Exercise,entry:Entry)=>`${entry.series>1&&!entry.durees_s?.length?entry.series+' × ':''}${targetLabel(ex,entry)}${entry.cote&&entry.cote!=='bilateral'?' · '+entry.cote:!entry.cote&&ex.unilateral?' par côté':''}`;
-// Repetition work has no implicit duration; zero excludes unknown time from scheduling totals.
+// Shared theoretical effort: five seconds per repetition, never changes prescribed targets.
 export function estimatedSeconds(task:Task){
  const measure=measureFor(task.ex,task.entry);
- return measure==='duration'?task.seconds:measure==='reps'?0:measure==='distance'?Math.max(20,distanceFor(task.ex,task.entry)*10):30;
+ return measure==='duration'?task.seconds:measure==='reps'?Math.max(10,task.reps*5):measure==='distance'?Math.max(20,distanceFor(task.ex,task.entry)*10):30;
 }
 
 export const isGuided=(task:Task)=>!!task.warmup||task.ex.categorie!=='force';
