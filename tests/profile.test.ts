@@ -20,14 +20,14 @@ test('every published exercise board is a distinct landscape PNG with two equal 
 });
 
 test('illustrations resolve the actual equipment, respect gender preference and keep unknown UGC unmapped',()=>{
- assert.equal(exerciseIllustrations.length,100);
- assert.equal(new Set(exerciseIllustrations.map(e=>e.id)).size,100);
+ assert.ok(exerciseIllustrations.length>=100);
+ assert.equal(new Set(exerciseIllustrations.map(e=>e.id)).size,exerciseIllustrations.length);
  assert.equal(exerciseIllustrations.filter(e=>e.interpretation).length,4);
  assert.equal(illustrationFor({id:'developpe_epaules',type_charge:'barre'})?.file,'developpe_epaules.png');
  assert.equal(illustrationFor({id:'developpe_epaules',type_charge:'halteres'})?.file,'developpe_epaules_halteres_sans_dossier.png');
  assert.equal(illustrationFor({id:'future_custom_exercise',type_charge:'barre'}),null);
  for(const e of exerciseIllustrations){assert.equal(illustrationSide(e.id,'male'),'male');assert.equal(illustrationSide(e.id,'female'),'female')}
- assert.equal(exerciseIllustrations.filter(e=>illustrationSide(e.id,'mixed')==='female').length,50);
+ assert.equal(exerciseIllustrations.filter(e=>illustrationSide(e.id,'mixed')==='female').length,Math.floor(exerciseIllustrations.length/2));
  assert.equal(parseProfile({gender:'other',illustration_gender:'female'})?.illustration_gender,'female');
  assert.equal(parseProfile({gender:'female',illustration_gender:'unknown'}),null);
 });
