@@ -2,6 +2,7 @@
 
 Référence générée depuis les schémas MCP. Toutes les durées modifiables utilisent `MM:SS`. Les entraînements réalisés sont accessibles séparément en lecture seule, après autorisation de l’historique.
 
+- Les approches sont personnalisables avec approches : liste ordonnée de {charge_pct, repetitions, repos (MM:SS)}. La charge cible suit la charge de travail sélectionnée au lancement, avec arrondi matériel. 0 % = barre vide ou sans charge. Une pause existe après chaque approche avec repos positif, y compris avant la première série de travail. [] désactive ; omis conserve. Pour retirer une approche qui accueille un intercalaire, replacer celui-ci dans une pause valide dans la même modification.
 - Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.
 - Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.
 - Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.
@@ -25,7 +26,19 @@ Séries et nombre fixe de répétitions (repetitions), sans fourchette ; les cha
   "type": "reps",
   "series": 3,
   "repetitions": 12,
-  "repos": "02:00"
+  "repos": "02:00",
+  "approches": [
+    {
+      "charge_pct": 50,
+      "repetitions": 8,
+      "repos": "00:45"
+    },
+    {
+      "charge_pct": 80,
+      "repetitions": 4,
+      "repos": "01:00"
+    }
+  ]
 }
 ```
 
@@ -117,9 +130,10 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 | mesure | mesure | Répétitions, chronométré, mètres ou exécution libre. | — |
 | duree | duree_s | Durée par série/côté. | "00:00" |
 | repos | repos_s | Repos des séries ; forcé à 00:00 pour un intercalaire. | "00:00" |
-| repos_approche | approche_repos_s | Repos d’approche ; null = moitié du repos standard. | — |
+| repos_approche | approche_repos_s | Repos hérité commun ; ignoré lorsque approches est renseigné. null = moitié du repos standard. | — |
 | distance_m | distance_m | Distance par passage en mètres ; null efface. | — |
-| approche | approche | Active les trois séries d’approche calculées par le moteur. | false |
+| approche | approche | Active ou désactive les approches. Omission : conserver, ou activer si une liste non vide est fournie. | — |
+| approches | approches | Liste ordonnée des séries d’approche personnalisées. Une entrée par série ; [] désactive les approches. Omission : conserver la prescription existante. | — |
 | intercalaire_de | intercalaire_de | Ordres des exercices principaux dont les repos accueillent cette entrée. | [] |
 | note | note | Note propre à cette séance. | "" |
 | format | format | Texte de format libre hérité ; ne remplace pas les paramètres chiffrés. | — |
@@ -151,7 +165,7 @@ Aucune cible chiffrée. L’utilisateur valide manuellement.
 - Les anciennes versions internes restent conservées ; les outils de lecture sélectionnent uniquement la version courante, comme l’application.
 - Une modification standard incrémente la version technique ; les révisions optimistes restent obligatoires.
 - Les dates de validité sont accessibles ; actif_au non vide retire la séance de la liste courante, conformément au comportement de l’application.
-- Le moteur crée trois séries d’approche avec ses propres facteurs de charge/répétitions. Ces facteurs ne sont pas des champs configurables.
+- approches définit librement le nombre, l’ordre, le pourcentage de charge, les répétitions et le repos de chaque série d’approche. Les anciens programmes sans liste conservent leur prescription initiale jusqu’à modification. Une charge de travail modifiée recalcule les charges d’approche.
 - Angle : affichage spécifique au squat isométrique. audio_nom et format sont des informations héritées, sans garantie de présentation dans tous les écrans.
 - reference_kg est la charge de référence du catalogue, pas une charge imposée par série. Les charges réellement réalisées, RIR/RPE et notes de fin de séance appartiennent à l’historique, accessible en lecture seule via elan_get_workout.
 

@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "exercise_formats": [
     {
       "type": "reps",
@@ -9,7 +9,19 @@
         "type": "reps",
         "series": 3,
         "repetitions": 12,
-        "repos": "02:00"
+        "repos": "02:00",
+        "approches": [
+          {
+            "charge_pct": 50,
+            "repetitions": 8,
+            "repos": "00:45"
+          },
+          {
+            "charge_pct": 80,
+            "repetitions": 4,
+            "repos": "01:00"
+          }
+        ]
       }
     },
     {
@@ -74,6 +86,38 @@
           },
           "approche": {
             "type": "boolean"
+          },
+          "approches": {
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "charge_pct": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 200,
+                  "description": "Pourcentage de la charge de travail ; 0 = barre vide ou sans charge."
+                },
+                "repetitions": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "repos": {
+                  "description": "Repos après cette approche, avant la suivante ou la première série de travail.",
+                  "type": "string",
+                  "pattern": "^\\d{1,5}:[0-5]\\d$"
+                }
+              },
+              "required": [
+                "charge_pct",
+                "repetitions",
+                "repos"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Liste ordonnée des séries d’approche personnalisées. Une entrée par série ; [] désactive les approches. Omission : conserver la prescription existante."
           },
           "repos_approche": {
             "anyOf": [
@@ -334,6 +378,38 @@
                   },
                   "approche": {
                     "type": "boolean"
+                  },
+                  "approches": {
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "charge_pct": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 200,
+                          "description": "Pourcentage de la charge de travail ; 0 = barre vide ou sans charge."
+                        },
+                        "repetitions": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 10000
+                        },
+                        "repos": {
+                          "description": "Repos après cette approche, avant la suivante ou la première série de travail.",
+                          "type": "string",
+                          "pattern": "^\\d{1,5}:[0-5]\\d$"
+                        }
+                      },
+                      "required": [
+                        "charge_pct",
+                        "repetitions",
+                        "repos"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Liste ordonnée des séries d’approche personnalisées. Une entrée par série ; [] désactive les approches. Omission : conserver la prescription existante."
                   },
                   "repos_approche": {
                     "anyOf": [
@@ -764,7 +840,7 @@
               "pattern": "^\\d{1,5}:[0-5]\\d$"
             },
             "repos_approche": {
-              "description": "Repos d’approche ; null = moitié du repos standard.",
+              "description": "Repos hérité commun ; ignoré lorsque approches est renseigné. null = moitié du repos standard.",
               "anyOf": [
                 {
                   "type": "string",
@@ -790,9 +866,40 @@
               ]
             },
             "approche": {
-              "default": false,
-              "description": "Active les trois séries d’approche calculées par le moteur.",
+              "description": "Active ou désactive les approches. Omission : conserver, ou activer si une liste non vide est fournie.",
               "type": "boolean"
+            },
+            "approches": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "charge_pct": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 200,
+                    "description": "Pourcentage de la charge de travail ; 0 = barre vide ou sans charge."
+                  },
+                  "repetitions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10000
+                  },
+                  "repos": {
+                    "description": "Repos après cette approche, avant la suivante ou la première série de travail.",
+                    "type": "string",
+                    "pattern": "^\\d{1,5}:[0-5]\\d$"
+                  }
+                },
+                "required": [
+                  "charge_pct",
+                  "repetitions",
+                  "repos"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Liste ordonnée des séries d’approche personnalisées. Une entrée par série ; [] désactive les approches. Omission : conserver la prescription existante."
             },
             "intercalaire_de": {
               "default": [],
@@ -952,6 +1059,7 @@
       "repos_approche": "approche_repos_s",
       "distance_m": "distance_m",
       "approche": "approche",
+      "approches": "approches",
       "intercalaire_de": "intercalaire_de",
       "note": "note",
       "format": "format",
@@ -983,6 +1091,7 @@
     }
   },
   "semantics": [
+    "Les approches sont personnalisables avec approches : liste ordonnée de {charge_pct, repetitions, repos (MM:SS)}. La charge cible suit la charge de travail sélectionnée au lancement, avec arrondi matériel. 0 % = barre vide ou sans charge. Une pause existe après chaque approche avec repos positif, y compris avant la première série de travail. [] désactive ; omis conserve. Pour retirer une approche qui accueille un intercalaire, replacer celui-ci dans une pause valide dans la même modification.",
     "Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.",
     "Aucun repos après la dernière série de travail de chaque exercice. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.",
     "Pour changer de format, utiliser elan_set_exercise_format avec target=session (session_id + ordre + exercice_id) ou target=defaults (exercice_id). settings.type choisit reps, duration, distance, execution. La commande nettoie les anciens paramètres incompatibles et conserve le placement et les jours.",

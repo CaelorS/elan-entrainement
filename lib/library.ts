@@ -63,9 +63,10 @@ export function fitRest(model:Model,catalogue:import('./types').Exercise[],order
  const fixed={...model,exercices:model.exercices.map(e=>{
   const report=reports.find(r=>r.order===e.ordre);
   if(!report||orders&&!orders.includes(e.ordre)||!report.missing||report.extraSlots)return e;
-  if(!model.pauses_explicites)return {...e,repos_s:e.repos_s+report.missing,approche_repos_s:approachRest(e)+report.missing};
+  if(!model.pauses_explicites)return {...e,repos_s:e.repos_s+report.missing,...(e.approches?{approches:e.approches.map(a=>({...a,repos_s:a.repos_s+report.missing}))}:{approche_repos_s:approachRest(e)+report.missing})};
   const approachMissing=Math.max(0,...report.conflicts.filter(c=>c.approach).map(c=>c.missing));
   const workMissing=Math.max(0,...report.conflicts.filter(c=>!c.approach).map(c=>c.missing));
+  if(e.approches)return {...e,repos_s:e.repos_s+workMissing,approches:e.approches.map((a,i)=>({...a,repos_s:a.repos_s+Math.max(0,...report.conflicts.filter(c=>c.approach&&c.index===i+1).map(c=>c.missing))}))};
   return {...e,repos_s:e.repos_s+workMissing,...(approachMissing||workMissing&&e.approche&&e.approche_repos_s===undefined?{approche_repos_s:approachRest(e)+approachMissing}:{})};
  })};
  return withRestTotals(fixed,catalogue);

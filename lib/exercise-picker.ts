@@ -12,7 +12,7 @@ export function sharedExerciseTemplate(ex:Exercise,current:Model,models:Model[])
 }
 export function insertTemplate(ex:Exercise,current:Model,models:Model[],copy?:Entry|null):Entry{
  const template=copy?.exercice_id===ex.id?structuredClone(normalizeEntry(copy)):sharedExerciseTemplate(ex,current,models);
- return {...template,series:copy?.exercice_id===ex.id?copy.series:1,duree_s:copy?.exercice_id===ex.id?template.duree_s:template.durees_s?.[0]??template.duree_s,durees_s:copy?.exercice_id===ex.id?template.durees_s:undefined,repos_s:0,approche:false,approche_repos_s:undefined,jours:undefined,format:'',repos_total_s:undefined,duree_totale_s:undefined};
+ return {...template,series:copy?.exercice_id===ex.id?copy.series:1,duree_s:copy?.exercice_id===ex.id?template.duree_s:template.durees_s?.[0]??template.duree_s,durees_s:copy?.exercice_id===ex.id?template.durees_s:undefined,repos_s:0,approche:false,approches:undefined,approche_repos_s:undefined,jours:undefined,format:'',repos_total_s:undefined,duree_totale_s:undefined};
 }
 export function exerciseChoices(catalogue:Exercise[],models:Model[],query:string){
  const inserts=new Set(models.flatMap(m=>m.exercices.filter(e=>e.intercalaire_de.length).map(e=>e.exercice_id)));

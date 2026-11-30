@@ -144,3 +144,16 @@ test('fixed repetitions round-trip and every MCP response hides legacy range ali
  const wrong=await call('elan_save_session',{revision:2,session:{id:'s',nom:'S',exercices:[{exercice_id:'x',series:2,mesure:'reps',reps_min:8,reps_max:12}]}});
  assert.ok(wrong.result.isError);assert.equal((await repo.read()).revision,2);
 });
+
+test('MCP custom approaches round-trip, preserve omitted settings and validate variable pause counts',async()=>{
+ const repo=fixture(),call=(name:string,args:unknown)=>rpc(repo,'tools/call',{name,arguments:args});
+ await call('elan_save_exercise',{revision:0,exercise:{id:'x',nom:'X',type_charge:'barre'}});
+ const approches=[{charge_pct:40,repetitions:10,repos:'00:30'},{charge_pct:60,repetitions:6,repos:'00:45'},{charge_pct:80,repetitions:3,repos:'01:00'},{charge_pct:95,repetitions:1,repos:'01:30'}];
+ let r=await call('elan_save_session',{revision:1,session:{id:'s',nom:'S',pauses_explicites:true,exercices:[{exercice_id:'x',ordre:1,mesure:'reps',series:2,repetitions:5,approches,repos:'02:00'},{exercice_id:'x',ordre:2,mesure:'duration',series:1,duree:'00:20',intercalaire_de:[1],pause:{approche:true,index:4}}]}});
+ assert.ok(!r.result.isError,JSON.stringify(r));assert.equal(r.result.structuredContent.editable_session.exercices[0].approche,true);assert.deepEqual(r.result.structuredContent.editable_session.exercices[0].approches,approches);
+ const session=r.result.structuredContent.editable_session;delete session.exercices[0].approches;
+ r=await call('elan_save_session',{revision:2,session});assert.ok(!r.result.isError,JSON.stringify(r));assert.deepEqual(r.result.structuredContent.editable_session.exercices[0].approches,approches);
+ r=await call('elan_set_exercise_format',{revision:3,target:{type:'defaults',exercice_id:'x'},settings:{type:'reps',series:3,repetitions:8,approches:approches.slice(0,2)}});assert.ok(!r.result.isError,JSON.stringify(r));assert.deepEqual(r.result.structuredContent.settings.approches,approches.slice(0,2));
+ const invalid=await call('elan_set_exercise_format',{revision:4,target:{type:'session',session_id:'s',ordre:1,exercice_id:'x'},settings:{type:'reps',series:2,repetitions:5,approches:approches.slice(0,1)}});assert.ok(invalid.result.isError,'cannot orphan the insert in approach four');
+ const malformed=await call('elan_set_exercise_format',{revision:4,target:{type:'defaults',exercice_id:'x'},settings:{type:'reps',series:1,repetitions:5,approches:[{charge_pct:-1,repetitions:0,repos:'00:30'}]}});assert.ok(malformed.result.isError);assert.equal((await repo.read()).revision,4);
+});

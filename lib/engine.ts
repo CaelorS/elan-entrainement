@@ -1,5 +1,6 @@
+import {approachSets} from './approaches.ts';
 import {normalizeModel} from './legacy-formats.ts';
-import {hasAngle,approachRest,measureFor,hasWeight,hasLoad,distanceFor,estimatedSeconds,isGuided,manualLoadStep} from './activity.ts';
+import {hasAngle,measureFor,hasWeight,hasLoad,distanceFor,estimatedSeconds,isGuided,manualLoadStep} from './activity.ts';
 import type {Program,Model,Entry,Exercise,Task,Session,Run,Row,Feedback} from './types';
 export const AUTO_VALIDATE_SECONDS=8;
 export const uid=()=>crypto.randomUUID();
@@ -34,11 +35,12 @@ export function compile(model:Model,program:Program,reduced=false,day=new Date()
  main.forEach((raw,blockIndex)=>{
   const ex=catalogue.get(raw.exercice_id)!;
   const e={...raw,series:reduced&&ex.categorie==='force'?Math.ceil(raw.series/2):raw.series};
-  if(e.approche){[0,.75,.9].forEach((factor,i)=>{
-   const reps=Math.max(1,Math.round(e.reps_max*[1,3/5,2/5][i]));
-   const task=sets(ex,{...e,mesure:'reps',series:1,reps_min:reps,reps_max:reps},true,factor,i)[0];
-   const rest:Task={...task,id:uid(),kind:'rest',seconds:approachRest(e),fillers:[]};out.push(task,rest);slots.push(rest);
-  })}
+  const approaches=approachSets(e);
+  approaches.forEach((plan,i)=>{
+   const tasks=sets(ex,{...e,mesure:'reps',series:1,reps_min:plan.repetitions,reps_max:plan.repetitions},true,plan.charge_pct/100,i).map(t=>({...t,approachCount:approaches.length}));
+   out.push(...tasks);
+   if(plan.repos_s>0){const rest:Task={...tasks.at(-1)!,id:uid(),kind:'rest',seconds:plan.repos_s,fillers:[]};out.push(rest);slots.push(rest)}
+  });
   const work=sets(ex,e);
   work.forEach((task,i)=>{
    out.push(task);
@@ -121,7 +123,7 @@ export function nextSet(run:Run){return run.tasks.slice(run.cursor+1).find(t=>t.
 export function isLastSet(run:Run){const task=run.tasks[run.cursor];return task?.kind==='set'&&task.entry.series>1&&!task.approach&&!isGuided(task)&&!run.tasks.slice(run.cursor+1).some(t=>t.kind==='set'&&t.ex.id===task.ex.id&&!t.approach)}
 export function makeRun(model:Model,program:Program,history:Session[],reduced:boolean,transitionSeconds=5):Run{const now=Date.now();if(model.id==='bloc_matin'&&![2,5].includes(new Date(now).getDay())){const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);const moved=new Set(history.filter(s=>s.statut==='terminee'&&s.date===localDate(yesterday)).flatMap(s=>s.series.filter(r=>r.intercalaire).map(r=>r.exercice_id)));model={...model,exercices:model.exercices.filter(e=>!moved.has(e.exercice_id))}}const tasks=compile(model,program,reduced);const isometricTargets=isometricSuggestions(tasks,model.id,history);const suggestions:Run['suggestions']={};const loads:Run['loads']={};const bands:Run['bands']={};for(const t of tasks){if(!hasLoad(t.ex)||suggestions[t.ex.id])continue;suggestions[t.ex.id]=suggest(t.ex,t.entry,model.id,history);if(suggestions[t.ex.id].charge!==null)loads[t.ex.id]=suggestions[t.ex.id].charge!;const previous=history.flatMap(s=>s.series).filter(r=>r.exercice_id===t.ex.id&&r.charge_libelle).at(-1);if(previous)bands[t.ex.id]=previous.charge_libelle;}
  return enter({isometricTargets,transitionSeconds:Math.max(0,Math.min(60,Math.round(transitionSeconds))),uuid:uid(),model,tasks,cursor:0,phase:'COUNTDOWN',startedAt:now,phaseAt:now,deadline:null,pausedAt:null,rows:[],retours:{},loads,bands,reps:0,rir:null,auto:true,fillerIndex:0,fillerAt:now,fillerDeadline:null,fillerDone:[],suggestions,savedAt:now,rpe:null,note:'',reduced},0,now)}
-export function taskLoad(run:Run,t:Task,barKg:number){if(!hasWeight(t.ex))return 0;const base=run.loads[t.ex.id]??0;if(!t.approach)return base;if(t.factor===0)return barKg;return Math.max(barKg,Math.round(base*t.factor/2)*2);}
+export function taskLoad(run:Run,t:Task,barKg:number){if(!hasWeight(t.ex))return 0;const base=run.loads[t.ex.id]??0;if(!t.approach)return base;const minimum=t.ex.type_charge==='barre'?barKg:0;const step=t.ex.type_charge==='barre'?2:1;if(t.factor===0)return minimum;return Math.max(minimum,Math.round(base*t.factor/step)*step);}
 export function completeExecution(run:Run,now=Date.now(),barKg=20,auto=false):Run {
  if(run.phase!=='EXECUTION'||run.pausedAt!==null)return run;
  const task=run.tasks[run.cursor],end=run.deadline?Math.min(now,run.deadline):now;
