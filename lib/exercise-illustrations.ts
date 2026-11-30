@@ -701,7 +701,28 @@ export const exerciseIllustrations=[
   "equipment": "aucune",
   "interpretation": false,
   "file": "ytw.png"
- }
+ },
+{
+ "id": "ecartes_elastique",
+ "name": "Écartés à l’élastique",
+ "equipment": "elastique",
+ "interpretation": false,
+ "file": "ecartes_elastique.png"
+},
+{
+ "id": "rotation_externe_elastique",
+ "name": "Rotation externe à l’élastique",
+ "equipment": "elastique",
+ "interpretation": false,
+ "file": "rotation_externe_elastique.png"
+},
+{
+ "id": "passages_epaules_scapulaires",
+ "name": "Passages d’épaules et scapulaires",
+ "equipment": "elastique",
+ "interpretation": false,
+ "file": "passages_epaules_scapulaires.png"
+}
 ] as const;
 
 export function illustrationFor(ex:Pick<Exercise,'id'|'type_charge'>){
