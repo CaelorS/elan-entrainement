@@ -78,3 +78,9 @@ Le référentiel complet est dans [PARAMETERS.md](PARAMETERS.md) et [parameters.
 Chaque utilisateur autorise séparément **Lecture de l’historique** dans **Profil et réglages → Assistants IA**, ou au consentement initial. Les connexions existantes restent désactivées pour l’historique jusqu’à cette action. Désactiver la case bloque immédiatement les lectures suivantes sans modifier les droits de programmation. Aucun outil MCP ne crée, ne modifie ni ne supprime de séance réalisée. Les séances supprimées et les séances en cours, non synchronisées, sont exclues.
 
 Après déploiement, actualiser les outils du connecteur dans le client IA. Exemple : « Lis mes séances des sept derniers jours, puis donne-moi le détail de la dernière, sans modifier mes données. »
+
+## Éditeur sur grand écran
+
+À partir de 1 100 px de largeur, l’onglet Séances présente la semaine, un tableau éditable et une fiche détaillée (sous le tableau sur les largeurs intermédiaires). Le téléphone conserve les cartes existantes. Les modifications restent en brouillon jusqu’à Enregistrer ; elles survivent au changement d’onglet, mais pas à une fermeture confirmée de la page. La fermeture et le changement de séance préviennent de la perte du brouillon.
+
+Les modifications groupées portent sur les séries, le repos et le format. Les charges de référence et les fiches restent communes aux séances du compte. Les déplacements renumérotent les exercices et leurs liens d’intercalaires pour respecter l’ordre utilisé par le moteur. Les conflits de version et de fiches sont contrôlés avant la sauvegarde ; un repos devenu trop court demande confirmation avant son allongement. La comparaison est en lecture seule.
