@@ -2,7 +2,8 @@ import type {Run,Task,Session} from './types.ts';
 import {measureFor,estimatedSeconds,hasLoad,isGuided} from './activity.ts';
 
 export const ESTIMATE_VERSION=1;
-const safeCoefficient=(a:number|undefined)=>Number.isFinite(a)&&a!>0?a!:1;
+export const boundExecutionCoefficient=(a:number|undefined)=>!Number.isFinite(a)||a!<.3||a!>2?1:Math.min(1.5,Math.max(.5,a!));
+const safeCoefficient=boundExecutionCoefficient;
 const correction=(base:number,floor:number,a=1)=>Math.ceil(Math.max(0,floor,base*safeCoefficient(a)));
 const needsValidation=(t:Task)=>!isGuided(t)&&!(measureFor(t.ex,t.entry)==='duration'&&!hasLoad(t.ex));
 const effort=(t:Task,floor=false)=>floor?(measureFor(t.ex,t.entry)==='duration'?t.seconds:0):estimatedSeconds(t);
@@ -33,9 +34,12 @@ export function executionCoefficient(history:Session[]){
  const samples=[...history].sort((a,b)=>b.heure_fin.localeCompare(a.heure_fin)).filter(s=>{
   if(seen.has(s.seance_uuid))return false;seen.add(s.seance_uuid);
   const m=s.estimation;
-  return s.statut==='terminee'&&!s.duree_inconnue&&m?.version===ESTIMATE_VERSION&&m.eligible&&Number.isFinite(m.base_s)&&m.base_s>0&&Number.isFinite(m.actif_s)&&m.actif_s>0&&Number.isFinite(m.actif_s/m.base_s)&&Number.isFinite(m.pauses_s)&&m.pauses_s>=0;
+  if(s.duree_inconnue||m?.version!==ESTIMATE_VERSION||!m.eligible||!Number.isFinite(m.base_s)||m.base_s<=0)return false;
+  if(m.source==='historique_reconstitue')return m.reconstruction_version===1&&m.actif_s===null&&m.pauses_s===null&&Number.isFinite(m.ecoule_s)&&m.ecoule_s>0&&Number.isFinite(m.ecoule_s/m.base_s);
+  return s.statut==='terminee'&&Number.isFinite(m.actif_s)&&m.actif_s>0&&Number.isFinite(m.actif_s/m.base_s)&&Number.isFinite(m.pauses_s)&&m.pauses_s>=0;
  }).slice(0,10);
- return {value:samples.length?samples.reduce((n,s)=>n+s.estimation!.actif_s/s.estimation!.base_s,0)/samples.length:1,samples:samples.length};
+ const raw=samples.length?samples.reduce((n,s)=>{const m=s.estimation!;return n+(m.source==='historique_reconstitue'?m.ecoule_s:m.actif_s)/m.base_s},0)/samples.length:1;
+ return {value:boundExecutionCoefficient(raw),samples:samples.length};
 }
 export function activeWorkoutSeconds(run:Run,now=Date.now()){
  return Math.max(0,((run.finishedAt??run.pausedAt??now)-run.startedAt)/1000-(run.pausedSeconds??0));

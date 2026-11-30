@@ -1,5 +1,5 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "exercise_formats": [
     {
       "type": "reps",
@@ -1142,7 +1142,7 @@
   },
   "semantics": [
     "Estimation : 5 s par répétition (minimum 10 s par série), durée prescrite, 10 s par mètre (minimum 20 s), ou 30 s en exécution libre. Approches, côtés, préparations et validations automatiques sont inclus. Les intercalaires partagent le repos : pas de double comptage. Le MCP expose la base non personnalisée pour tous les jours, avec préparation de 5 s ; l’application applique les filtres du jour et les réglages personnels.",
-    "Le coefficient personnel A est la moyenne des ratios durée active / base initiale sur les 10 dernières séances éligibles, ou 1 sans mesure. Historique ancien non instrumenté, séances abandonnées ou incomplètes exclus ; pauses manuelles déduites. Le coefficient ne modifie jamais les consignes ni les minuteurs. Les durées fixes constituent un plancher.",
+    "Le coefficient personnel A est la moyenne des ratios durée active / base initiale sur les 10 dernières séances éligibles, ou 1 sans mesure. Pour les nouvelles mesures, séances abandonnées ou incomplètes exclues et pauses manuelles déduites. Le bootstrap historique utilise les versions de programme conservées et les séries effectivement enregistrées, même partielles ; les pauses anciennes inconnues ne sont pas déduites et la provenance historique est explicite. La moyenne brute inférieure à 0,3 ou supérieure à 2 est remplacée par 1 ; sinon elle est bornée entre 0,5 et 1,5. Ces règles portent sur la moyenne, pas séparément sur chaque ratio. Le coefficient ne modifie jamais les consignes ni les minuteurs. Les durées fixes constituent un plancher.",
     "Les approches sont personnalisables avec approches : liste ordonnée de {charge_pct, repetitions, repos (MM:SS)}. La charge cible suit la charge de travail sélectionnée au lancement, avec arrondi matériel. 0 % = barre vide ou sans charge. Une pause existe après chaque approche avec repos positif, y compris avant la première série de travail. [] désactive ; omis conserve. Pour retirer une approche qui accueille un intercalaire, replacer celui-ci dans une pause valide dans la même modification.",
     "Les répétitions ont une cible unique : repetitions. Les anciennes fourchettes sont converties à leur valeur la plus haute. Ne pas envoyer reps_min ou reps_max.",
     "Par défaut aucun repos après la dernière série. repos_apres_derniere_serie=true sur une séance active ce repos pour ses exercices ; une valeur sur une entrée prime sur la séance. Durée = repos. Les intercalaires n’ajoutent pas de repos. La pause finale peut accueillir des intercalaires. Plusieurs intercalaires peuvent partager une pause ; leur durée cumulée inclut les côtés et les séries.",
@@ -1221,7 +1221,7 @@
       ]
     },
     "units": {
-      "estimation": "Métadonnées de mesure (version, base_s initiale non corrigée, actif_s hors pauses, pauses_s, coefficient figé, eligible). Absentes des anciennes séances. Lecture seule.",
+      "estimation": "Métadonnées de mesure (version, base_s initiale non corrigée, actif_s hors pauses, pauses_s, coefficient figé, eligible). Les anciennes séances reconstruites portent source=historique_reconstitue, ecoule_s (pauses inconnues), actif_s/pauses_s/coefficient=null, partielle, transition_s et reconstruction_version. Les nouvelles mesures utilisent actif_s hors pauses. Lecture seule.",
       "duree": "MM:SS ajouté pour la présentation ; null si durée inconnue.",
       "duree_min": "Minutes brutes stockées, potentiellement décimales.",
       "duree_s": "Secondes brutes stockées par série.",

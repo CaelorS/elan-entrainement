@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compile,makeRun,startExecution,confirmLoad,tickWorkout,togglePause,finishRun,enter,skipExercise} from '../lib/engine.ts';
-import {taskEstimate,remainingWorkoutSeconds,executionCoefficient,activeWorkoutSeconds} from '../lib/workout-estimate.ts';
+import {taskEstimate,remainingWorkoutSeconds,executionCoefficient,activeWorkoutSeconds,boundExecutionCoefficient} from '../lib/workout-estimate.ts';
 import {estimateSession} from '../lib/session-estimate.ts';
 import {estimatedSeconds} from '../lib/activity.ts';
 import {explicitPauses,pauseSlots} from '../lib/pause-slots.ts';
@@ -51,12 +51,12 @@ test('rest overlaps fillers and validation instead of counting them twice',()=>{
 test('coefficient uses only ten eligible snapshots, uncorrected denominators, stable identity and timer floor',()=>{
  const history=[sample(0,20),...Array.from({length:10},(_,i)=>sample(i+1,1.5)),{...sample(15,6),statut:'abandonnee' as const},{...sample(16,6),estimation:undefined},{...sample(17,6),estimation:{...sample(17,6).estimation!,eligible:false}}];
  assert.deepEqual(executionCoefficient(history),{value:1.5,samples:10});
- assert.deepEqual(executionCoefficient([sample(1,2),sample(1,2)]),{value:2,samples:1});
+ assert.deepEqual(executionCoefficient([sample(1,2),sample(1,2)]),{value:1.5,samples:1});
  assert.equal(executionCoefficient([]).value,1);
  const timed={...m,exercices:[{...e,mesure:'duration' as const,duree_s:60,series:1}]};
  const run=makeRun(timed,p,[sample(1,.1)],false,5);
  assert.equal(remainingWorkoutSeconds(run,run.startedAt),73); // prep + duration + automatic validation
- assert.equal(run.executionCoefficient,.1);assert.equal(remainingWorkoutSeconds({...run,phase:'BILAN'}),0);
+ assert.equal(run.executionCoefficient,1);assert.equal(remainingWorkoutSeconds({...run,phase:'BILAN'}),0);
 });
 test('manual pauses are excluded from learning, snapshots survive later edits, skipped sets are ineligible',()=>{
  const model={...m,exercices:[{...e,series:1,mesure:'duration' as const,duree_s:30}]};
@@ -93,4 +93,18 @@ test('final pause keeps inserts, survives reorder, and ends only after the recov
  let run=makeRun(explicit,p,[],false,0);assert.equal(run.tasks.find(t=>t.kind==='rest')?.fillers?.length,1);
  run=changeWorkoutExercise(run,2,8);assert.equal(run.tasks.at(-1)?.kind,'rest');
  const end=enter(run,run.tasks.length-1,1000);assert.equal(end.phase,'REST');assert.equal(tickWorkout(end,8,61000).phase,'BILAN');
+});
+
+test('coefficient bounds apply to the raw rolling mean, with strict anomaly thresholds',()=>{
+ for(const [raw,expected] of [[.29,1],[.3,.5],[.49,.5],[.5,.5],[1.2,1.2],[1.6,1.5],[2,1.5],[2.01,1],[NaN,1],[Infinity,1]])assert.equal(boundExecutionCoefficient(raw),expected);
+ assert.equal(executionCoefficient([sample(1,.2),sample(2,1)]).value,.6);
+ assert.equal(executionCoefficient([sample(1,4),sample(2,1)]).value,1);
+});
+test('historical reconstruction is explicit, preserves unknown pauses and rolls out with measured sessions',()=>{
+ const historical={...sample(0,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:140,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
+ assert.deepEqual(executionCoefficient([historical]),{value:1.4,samples:1});
+ assert.equal(executionCoefficient([historical,...Array.from({length:10},(_,i)=>sample(i+1,.8))]).samples,10);
+ assert.ok(Math.abs(executionCoefficient([historical,...Array.from({length:10},(_,i)=>sample(i+1,.8))]).value-.8)<1e-10);
+ assert.equal(executionCoefficient([{...historical,duree_inconnue:true}]).samples,0);
+ assert.equal(executionCoefficient([{...historical,estimation:{...historical.estimation,ecoule_s:NaN}}]).samples,0);
 });
