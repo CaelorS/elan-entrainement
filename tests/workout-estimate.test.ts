@@ -48,9 +48,9 @@ test('rest overlaps fillers and validation instead of counting them twice',()=>{
  assert.equal(r.phase,'BILAN');assert.equal((r.finishedAt!-r.startedAt)/1000,r.estimateBaseSeconds);
  assert.equal(finishRun(r,[]).estimation?.eligible,true);
 });
-test('coefficient uses only ten eligible snapshots, uncorrected denominators, stable identity and timer floor',()=>{
- const history=[sample(0,20),...Array.from({length:10},(_,i)=>sample(i+1,1.5)),{...sample(15,6),statut:'abandonnee' as const},{...sample(16,6),estimation:undefined},{...sample(17,6),estimation:{...sample(17,6).estimation!,eligible:false}}];
- assert.deepEqual(executionCoefficient(history),{value:1.5,samples:10});
+test('coefficient uses only twenty eligible snapshots, uncorrected denominators, stable identity and timer floor',()=>{
+ const history=[sample(-1,.5),sample(0,20),...Array.from({length:20},(_,i)=>sample(i+1,1.5)),{...sample(25,6),statut:'abandonnee' as const},{...sample(26,6),estimation:undefined},{...sample(27,6),estimation:{...sample(27,6).estimation!,eligible:false}}];
+ assert.deepEqual(executionCoefficient(history),{value:1.5,samples:20});
  assert.deepEqual(executionCoefficient([sample(1,2),sample(1,2)]),{value:1.5,samples:1});
  assert.equal(executionCoefficient([]).value,1);
  const timed={...m,exercices:[{...e,mesure:'duration' as const,duree_s:60,series:1}]};
@@ -101,15 +101,15 @@ test('coefficient bounds apply to the raw rolling mean, with strict anomaly thre
  assert.equal(executionCoefficient([sample(1,4),sample(2,1)]).value,1);
 });
 test('individual sessions above twice the frozen estimate do not bias or occupy the rolling window',()=>{
- const valid=Array.from({length:10},(_,i)=>sample(i,1.25));
- const forgotten=sample(11,12);
- const history=[...valid,forgotten,sample(12,2.001)];
- assert.deepEqual(executionCoefficient(history),{value:1.25,samples:10});
+ const valid=Array.from({length:20},(_,i)=>sample(i,1.25));
+ const forgotten=sample(21,12);
+ const history=[...valid,forgotten,sample(22,2.001)];
+ assert.deepEqual(executionCoefficient(history),{value:1.25,samples:20});
  assert.deepEqual(executionCoefficient([forgotten]),{value:1,samples:0});
  assert.deepEqual(executionCoefficient([sample(1,2)]),{value:1.5,samples:1});
- assert.equal(history.length,12); // Exclusion does not delete training history.
- const partial={...sample(13,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:201,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
- assert.deepEqual(executionCoefficient([...valid,partial]),{value:1.25,samples:10});
+ assert.equal(history.length,22); // Exclusion does not delete training history.
+ const partial={...sample(23,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:201,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
+ assert.deepEqual(executionCoefficient([...valid,partial]),{value:1.25,samples:20});
  assert.deepEqual(executionCoefficient([{...partial,estimation:{...partial.estimation,ecoule_s:200}}]),{value:1.5,samples:1});
 });
 test('new history updates every session estimate and the next launch, ignoring forgotten timers',()=>{
@@ -128,8 +128,8 @@ test('new history updates every session estimate and the next launch, ignoring f
 test('historical reconstruction is explicit, preserves unknown pauses and rolls out with measured sessions',()=>{
  const historical={...sample(0,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:140,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
  assert.deepEqual(executionCoefficient([historical]),{value:1.4,samples:1});
- assert.equal(executionCoefficient([historical,...Array.from({length:10},(_,i)=>sample(i+1,.8))]).samples,10);
- assert.ok(Math.abs(executionCoefficient([historical,...Array.from({length:10},(_,i)=>sample(i+1,.8))]).value-.8)<1e-10);
+ assert.equal(executionCoefficient([historical,...Array.from({length:20},(_,i)=>sample(i+1,.8))]).samples,20);
+ assert.ok(Math.abs(executionCoefficient([historical,...Array.from({length:20},(_,i)=>sample(i+1,.8))]).value-.8)<1e-10);
  assert.equal(executionCoefficient([{...historical,duree_inconnue:true}]).samples,0);
  assert.equal(executionCoefficient([{...historical,estimation:{...historical.estimation,ecoule_s:NaN}}]).samples,0);
 });

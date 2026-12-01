@@ -2,6 +2,7 @@ import type {Run,Task,Session} from './types.ts';
 import {measureFor,estimatedSeconds,hasLoad,isGuided} from './activity.ts';
 
 export const ESTIMATE_VERSION=1;
+export const EXECUTION_COEFFICIENT_WINDOW=20;
 export const boundExecutionCoefficient=(a:number|undefined)=>!Number.isFinite(a)||a!<.3||a!>2?1:Math.min(1.5,Math.max(.5,a!));
 const safeCoefficient=boundExecutionCoefficient;
 const correction=(base:number,floor:number,a=1)=>Math.ceil(Math.max(0,floor,base*safeCoefficient(a)));
@@ -35,14 +36,14 @@ export function executionCoefficient(history:Session[]){
   if(seen.has(s.seance_uuid))return false;seen.add(s.seance_uuid);
   const m=s.estimation;
   if(s.duree_inconnue||m?.version!==ESTIMATE_VERSION||!m.eligible||!Number.isFinite(m.base_s)||m.base_s<=0)return false;
-  // Exclude forgotten timers before selecting the ten latest usable sessions.
+  // Exclude forgotten timers before selecting the twenty latest usable sessions.
   // Use the frozen theoretical estimate, never today's edited programme or the
   // personalized estimate (which would feed the coefficient back into itself).
   const recorded=m.source==='historique_reconstitue'?m.ecoule_s:m.actif_s;
   if(recorded>2*m.base_s)return false;
   if(m.source==='historique_reconstitue')return m.reconstruction_version===1&&m.actif_s===null&&m.pauses_s===null&&Number.isFinite(m.ecoule_s)&&m.ecoule_s>0&&Number.isFinite(m.ecoule_s/m.base_s);
   return s.statut==='terminee'&&Number.isFinite(m.actif_s)&&m.actif_s>0&&Number.isFinite(m.actif_s/m.base_s)&&Number.isFinite(m.pauses_s)&&m.pauses_s>=0;
- }).slice(0,10);
+ }).slice(0,EXECUTION_COEFFICIENT_WINDOW);
  const raw=samples.length?samples.reduce((n,s)=>{const m=s.estimation!;return n+(m.source==='historique_reconstitue'?m.ecoule_s:m.actif_s)/m.base_s},0)/samples.length:1;
  return {value:boundExecutionCoefficient(raw),samples:samples.length};
 }
