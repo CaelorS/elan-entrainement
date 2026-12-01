@@ -12,6 +12,8 @@ export const rowHasWeight=(row:Row,ex?:Exercise)=>row.charge_applicable??(ex?has
 export const rowDistance=(row:Row)=>row.distance_m??(row.exercice_id==='marche_escargot'?2:0);
 const number=(n:number)=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}).format(n);
 export const durationLabel=(seconds:number)=>{const total=Math.max(0,Math.round(Number.isFinite(seconds)?seconds:0));return `${String(Math.floor(total/60)).padStart(2,'0')}:${String(total%60).padStart(2,'0')}`};
+// Presentation only: keep precise seconds in estimates, timers and stored measurements.
+export const estimatedDurationLabel=(seconds:number)=>`${Math.ceil(Math.max(0,Number.isFinite(seconds)?seconds:0)/60)} min`;
 export function targetLabel(ex:Exercise,entry:Entry){
  switch(measureFor(ex,entry)){
   case 'duration':return entry.durees_s?.length?entry.durees_s.map(durationLabel).join(' / '):durationLabel(entry.duree_s);
