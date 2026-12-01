@@ -100,6 +100,31 @@ test('coefficient bounds apply to the raw rolling mean, with strict anomaly thre
  assert.equal(executionCoefficient([sample(1,.2),sample(2,1)]).value,.6);
  assert.equal(executionCoefficient([sample(1,4),sample(2,1)]).value,1);
 });
+test('individual sessions above twice the frozen estimate do not bias or occupy the rolling window',()=>{
+ const valid=Array.from({length:10},(_,i)=>sample(i,1.25));
+ const forgotten=sample(11,12);
+ const history=[...valid,forgotten,sample(12,2.001)];
+ assert.deepEqual(executionCoefficient(history),{value:1.25,samples:10});
+ assert.deepEqual(executionCoefficient([forgotten]),{value:1,samples:0});
+ assert.deepEqual(executionCoefficient([sample(1,2)]),{value:1.5,samples:1});
+ assert.equal(history.length,12); // Exclusion does not delete training history.
+ const partial={...sample(13,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:201,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
+ assert.deepEqual(executionCoefficient([...valid,partial]),{value:1.25,samples:10});
+ assert.deepEqual(executionCoefficient([{...partial,estimation:{...partial.estimation,ecoule_s:200}}]),{value:1.5,samples:1});
+});
+test('new history updates every session estimate and the next launch, ignoring forgotten timers',()=>{
+ const other={...m,id:'other',exercices:[{...e,reps_min:20,reps_max:20}]};
+ const program={...p,modeles:[m,other]};
+ const history=[sample(1,1.5),sample(2,20)];
+ for(const model of program.modeles){
+  const before=estimateSession(model,program,[]),after=estimateSession(model,program,history);
+  assert.equal(after.coefficient,1.5);
+  assert.equal(after.seconds,Math.ceil(before.base*1.5));
+  const run=makeRun(model,program,history,false,5);
+  assert.equal(run.executionCoefficient,after.coefficient);
+  assert.equal(remainingWorkoutSeconds(run,run.startedAt),after.seconds);
+ }
+});
 test('historical reconstruction is explicit, preserves unknown pauses and rolls out with measured sessions',()=>{
  const historical={...sample(0,1),statut:'abandonnee' as const,estimation:{version:1 as const,source:'historique_reconstitue' as const,reconstruction_version:1 as const,base_s:100,ecoule_s:140,actif_s:null,pauses_s:null,coefficient:null,eligible:true,partielle:true,transition_s:5}};
  assert.deepEqual(executionCoefficient([historical]),{value:1.4,samples:1});

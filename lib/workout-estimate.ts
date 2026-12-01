@@ -35,6 +35,11 @@ export function executionCoefficient(history:Session[]){
   if(seen.has(s.seance_uuid))return false;seen.add(s.seance_uuid);
   const m=s.estimation;
   if(s.duree_inconnue||m?.version!==ESTIMATE_VERSION||!m.eligible||!Number.isFinite(m.base_s)||m.base_s<=0)return false;
+  // Exclude forgotten timers before selecting the ten latest usable sessions.
+  // Use the frozen theoretical estimate, never today's edited programme or the
+  // personalized estimate (which would feed the coefficient back into itself).
+  const recorded=m.source==='historique_reconstitue'?m.ecoule_s:m.actif_s;
+  if(recorded>2*m.base_s)return false;
   if(m.source==='historique_reconstitue')return m.reconstruction_version===1&&m.actif_s===null&&m.pauses_s===null&&Number.isFinite(m.ecoule_s)&&m.ecoule_s>0&&Number.isFinite(m.ecoule_s/m.base_s);
   return s.statut==='terminee'&&Number.isFinite(m.actif_s)&&m.actif_s>0&&Number.isFinite(m.actif_s/m.base_s)&&Number.isFinite(m.pauses_s)&&m.pauses_s>=0;
  }).slice(0,10);
