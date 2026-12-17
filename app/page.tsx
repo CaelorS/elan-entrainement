@@ -251,11 +251,11 @@ export default function Home({store,email,onSignOut,preview=false}:{store:Traini
     <button className="primary" onClick={()=>void start(selected)}><Play size={19}/> Lancer maintenant</button>
     <button type="button" className="text-button ready-edit" onClick={()=>{setLibraryModel(data.program.modeles.find(m=>m.id===selected.id&&!m.actif_au)??selected);setCatalogueView(false);setArchivesOpen(false);setTab('library');setSelected(null);window.scrollTo({top:0,behavior:'instant'})}}><Pencil size={17}/> Modifier la séance</button>
     <label className="switch-row">
-     <span><strong>Décharge</strong><small>Pour cette séance, tu fais la moitié des séries de musculation. Les intercalaires déplacés passent dans les repos suivants ou à la fin.</small></span>
+     <strong>Décharge</strong>
      <Switch aria-label="Décharge" checked={deload} onCheckedChange={setDeload}/>
     </label>
     <label className="switch-row">
-     <span><strong>Reprise en douceur</strong><small>Moitié des séries de force · 3–4 reps en réserve</small></span>
+     <strong>Reprise en douceur</strong>
      <Switch aria-label="Reprise en douceur" checked={!deload&&data.settings.reduced} onCheckedChange={v=>{
       setDeload(false);
       if(v!==data.settings.reduced)commit({...data,settings:{...data.settings,reduced:v}});
