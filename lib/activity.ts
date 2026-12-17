@@ -29,7 +29,8 @@ export function estimatedSeconds(task:Task){
  return measure==='duration'?task.seconds:measure==='reps'?Math.max(10,task.reps*5):measure==='distance'?Math.max(20,distanceFor(task.ex,task.entry)*10):30;
 }
 
-export const isGuided=(task:Task)=>!!task.warmup||task.ex.categorie!=='force';
+export const isInsertTask=(task:Task)=>!!task.entry?.intercalaire_de?.length;
+export const isGuided=(task:Task)=>!!task.warmup||isInsertTask(task)||task.ex.categorie!=='force';
 export const isWarmupRow=(row:Row,catalogue:Exercise[])=>row.echauffement??catalogue.find(e=>e.id===row.exercice_id)?.categorie==='echauffement';
 export const primaryRows=(rows:Row[],catalogue:Exercise[])=>rows.filter(r=>!r.intercalaire&&!isWarmupRow(r,catalogue));
 export const hasAngle=(ex:Exercise)=>ex.id==='squat_isometrique';

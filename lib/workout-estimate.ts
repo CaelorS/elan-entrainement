@@ -1,5 +1,5 @@
 import type {Run,Task,Session} from './types.ts';
-import {measureFor,estimatedSeconds,hasLoad,isGuided} from './activity.ts';
+import {measureFor,estimatedSeconds,hasLoad,isInsertTask,isGuided} from './activity.ts';
 
 export const ESTIMATE_VERSION=1;
 export const EXECUTION_COEFFICIENT_WINDOW=20;
@@ -52,7 +52,7 @@ export function activeWorkoutSeconds(run:Run,now=Date.now()){
 }
 export function learningMeasurement(run:Run,status:Session['statut'],now:number):Session['estimation']{
  if(run.estimateVersion!==ESTIMATE_VERSION||!run.estimateBaseSeconds)return undefined;
- const planned=run.tasks.flatMap(t=>t.kind==='set'?[{t,filler:false}]:t.kind==='rest'?(t.fillers??[]).map(t=>({t,filler:true})):[]);
+ const planned=run.tasks.flatMap(t=>t.kind==='set'?[{t,filler:isInsertTask(t)}]:t.kind==='rest'?(t.fillers??[]).map(t=>({t,filler:true})):[]);
  // Multiset matching catches skipped sides/sets, even when an exercise occurs twice.
  const counts=new Map<string,number>();
  const key=(id:string,index:number,side:string,approach:boolean,filler:boolean,warmup:boolean)=>JSON.stringify([id,index,side,approach,filler,warmup]);
